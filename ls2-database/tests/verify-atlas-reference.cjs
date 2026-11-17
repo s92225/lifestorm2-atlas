@@ -1,0 +1,83 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require(path.join(process.env.LS2_QA,'node_modules/playwright-core'));
+const url=process.env.LS2_ATLAS_URL??pathToFileURL(path.resolve(__dirname,'../atlas-preview.html')).href;
+const out=process.env.LS2_ATLAS_QA??path.join(process.env.LS2_QA,'reference');
+fs.mkdirSync(out,{recursive:true});
+const equipment='#/catalogue/equipment?family=bow&tier=purple&sort=attack-desc';
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ try{
+  const p=await browser.newPage({viewport:{width:1440,height:1000}});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(String(e)));
+  p.on('requestfailed',r=>errors.push(r.url()));
+  async function snapshot(name){
+   await p.evaluate(async()=>{await document.fonts.ready;for(const i of document.images)if(i.checkVisibility())await i.decode();});
+   await p.screenshot({path:path.join(out,name+'.png')});
+  }
+  await p.goto(url+'#/home');
+  assert.match(await p.locator('body').evaluate(e=>getComputedStyle(e).fontFamily),/^Geist,/);
+  assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).colorScheme),'light');
+  await snapshot('reference-home');
+  await p.goto(url+equipment);
+  const table=p.getByRole('table',{name:'瀏覽條目'});
+  const rows=table.locator('tbody tr'),row=rows.first();
+  assert.deepEqual(await table.getByRole('columnheader').allTextContents(),['名稱','能力','原表價格','色階']);
+  assert.equal(await rows.count(),5);
+  assert.equal(await table.locator('thead').evaluate(e=>e.offsetHeight),44);
+  assert.equal(await row.evaluate(e=>e.offsetHeight),61);
+  const bg=()=>row.evaluate(e=>getComputedStyle(e).backgroundColor);
+  const duration=await row.evaluate(e=>getComputedStyle(e).transitionDuration);
+  assert.equal(duration,'0.15s');
+  assert.equal(await bg(),'rgba(0, 0, 0, 0)');
+  const cell=row.locator('.table-price');
+  const point=await cell.boundingBox();
+  await p.mouse.move(point.x+point.width/2,point.y+point.height/2);
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('.equipment-table tbody tr')).backgroundColor==='rgb(248, 247, 246)');
+  await snapshot('reference-equipment-hover');
+  await p.mouse.click(point.x+point.width/2,point.y+point.height/2);
+  await p.locator('#inspector h2').waitFor();
+  assert.equal(await row.locator('a').getAttribute('aria-current'),'true');
+  await p.goBack();
+  await p.keyboard.press('Tab');
+  await row.locator('a').focus();
+  assert.equal(await row.locator('a').evaluate(e=>getComputedStyle(e,'::after').outlineStyle),'solid');
+  await p.keyboard.press('Enter');
+  await p.locator('#inspector h2').waitFor();
+  await p.mouse.move(0,0);
+  await snapshot('reference-equipment-selected');
+  console.log('PASS 語義表格、44px 表頭、61px 列高、150ms 輕微 hover；可按整列及鍵盤開詳情');
+  await p.goto(url+'#/maps/b2-west?from=londinia&place=manor');
+  await p.mouse.move(0,0);
+  await p.locator('.atlas-view .stage').waitFor();
+  const inactive=p.locator('#site-nav a[data-page=home]'),active=p.locator('#site-nav a[aria-current=page]');
+  assert.equal(await active.count(),1);
+  await inactive.hover();
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#site-nav a[data-page=home]')).backgroundColor==='rgb(239, 237, 235)');
+  assert.notEqual(await active.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(239, 237, 235)');
+  await p.mouse.move(0,0);
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#site-nav a[data-page=home]')).backgroundColor==='rgba(0, 0, 0, 0)');
+  assert.equal(await p.locator('.atlas-view .stage').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(240, 238, 235)');
+  assert.equal(await p.locator('.route-top').count(),1);
+  await snapshot('reference-map');
+  for(const width of [320,390,768,1024,1516]){
+   await p.setViewportSize({width,height:844});
+   await p.goto(url+equipment);
+   await p.mouse.move(0,0);
+   await p.locator('#site-nav a[data-page=home][aria-current=page]').waitFor();
+   assert.equal(await active.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(235, 233, 231)');
+   assert.equal(await rows.count(),5);
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,width+' equipment');
+   if(width===390)await snapshot('reference-equipment-phone');
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.goto(url+'#/home');
+  await snapshot('reference-home-phone');
+  assert.deepEqual(errors,[]);
+  console.log('PASS 本機 Geist、淺色地圖原有紅線、320–1516px 表格不橫向溢出');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

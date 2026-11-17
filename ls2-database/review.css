@@ -1,0 +1,51 @@
+/* v6: game information first; source metadata remains available by disclosure. */
+.reference-disclosure{margin-top:24px;color:var(--muted);font-size:13px;max-width:960px}
+.reference-disclosure>summary{width:fit-content;max-width:100%;min-height:44px;padding:10px 0;cursor:pointer;list-style-position:inside}
+.reference-disclosure>summary:hover{color:var(--ink)}
+.reference-disclosure>summary:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.reference-disclosure .reference-body{padding:0 0 12px;overflow-wrap:anywhere}
+.reference-disclosure p{margin:8px 0}
+.reference-disclosure ul{padding-left:20px;margin:8px 0}
+.reference-disclosure li{margin:6px 0}
+.reference-disclosure a{text-decoration:underline;text-underline-offset:4px}
+.reference-disclosure.evidence{border:0;padding:0}
+.reference-disclosure.evidence>summary{font-size:13px;font-weight:400}
+.reference-disclosure.evidence p{font-size:13px}
+.reference-disclosure .status{margin-right:8px}
+.list-coverage{margin-top:20px}
+.world-reference{margin-top:8px}
+.world-data-caution{font-size:13px;color:var(--muted);margin:12px 0 0}
+.world-data-caution .icon{width:15px;height:15px;margin-right:5px}
+.entry-figure figcaption{font-size:13px;line-height:1.6}
+.visual-overview.ground{display:flex;flex-direction:column;gap:20px}
+.visual-overview.ground .detail-intro{margin:0}
+.ground-figure .enlarge-image{height:280px;padding:0;background:#0d171b}
+.ground-art{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
+.place-map-link{cursor:pointer}
+.ground-figure .world-record-cta{margin-bottom:0}
+.place-map-link .expand-mark{width:auto;min-height:32px;padding:6px 10px;gap:8px;display:flex;font-size:13px}
+.entry-thumb.ground-thumb{width:64px;height:48px;background:#0d171b}
+.entry-thumb.ground-thumb img{width:100%;height:100%;max-width:none;object-fit:contain;image-rendering:auto}
+.entry-thumb.ground-thumb.image-failed{background:var(--soft)}
+.relation-link>.ground-thumb{width:40px;height:40px}
+.relation-link>.ground-thumb img{object-fit:cover}
+.symbolic-thumb{background:transparent}
+.image-reference{margin-top:4px}
+#image-dialog{overscroll-behavior:contain}
+.detail-layout{align-items:start}
+.detail-layout:has(.visual-overview.sprite){grid-template-columns:minmax(0,760px) minmax(240px,1fr)}
+.facts>div{grid-template-columns:minmax(120px,34%) minmax(0,1fr)}
+.reference-body .facts{margin-block:12px}
+.world-place-list li{content-visibility:auto;contain-intrinsic-size:auto 66px}
+a,button,summary{touch-action:manipulation}
+h1,h2,h3{text-wrap:balance;scroll-margin-top:20px}
+@media(max-width:900px){.detail-layout:has(.visual-overview.sprite){grid-template-columns:minmax(0,1.6fr) minmax(210px,1fr)}}
+@media(max-width:650px){
+ .detail-layout:has(.visual-overview.sprite){grid-template-columns:minmax(0,1fr)}
+ .ground-figure .enlarge-image{height:220px}
+ .record-identity>.ground-thumb{width:48px;height:40px}
+ .record-identity>.ground-thumb img{max-width:none}
+ .reference-disclosure{margin-top:16px}
+ .world-reference{margin-top:4px}
+ .facts>div{grid-template-columns:minmax(90px,40%) minmax(0,1fr)}
+}

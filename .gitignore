@@ -1,0 +1,17 @@
+# GitHub is source-only. Preserve local/private deployment assets.
+/ls2-database/assets/
+/ls2-database/research/
+/interactive-map/tiles/
+/work/
+/dist/
+/.impeccable/
+**/.taste-skill*/
+**/__pycache__/
+**/node_modules/
+*.zip
+*.7z
+*.dat
+*.bin
+*.exe
+.env
+.env.*

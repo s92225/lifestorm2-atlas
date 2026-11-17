@@ -1,0 +1,475 @@
+'use strict';
+(() => {
+ const { LS2: db, LS2Media: media, LS2Handbook: handbook, LS2WorldData: world, LS2Recipes: recipes, LS2EquipmentFilters: ef } = window;
+ const entries = new Map(db.records.map(r => [r.id, r]));
+ const types = {all:'搜尋圖鑑', item:'裝備與道具', gem:'魔石', recipe:'魔法配方', quest:'任務攻略', place:'地點', map:'路線', monster:'怪物', system:'遊戲系統'};
+ const slugs = {item:'equipment',gem:'magic-stones',recipe:'spells',quest:'quests',place:'places',map:'routes',monster:'monsters',system:'systems'};
+ const bySlug=new Map(Object.entries(slugs).map(([type,slug])=>[slug,type]));
+ const icons = {item:'sword',gem:'gem',recipe:'wand',quest:'flag',place:'pin',map:'map',monster:'target',system:'book'};
+ const categoryOf = r => r.stone?'gem':r.recipe?'recipe':r.kind;
+ const glyphFor=r=>r.tag==='任務道具'?'flag':icons[categoryOf(r)];
+ const palette = {'白色':'white','黃色':'gold','紫色':'purple','藍色':'blue'};
+ const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+ const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
+ const coord = point => point?.join(', ') ?? '待核';
+ const home = document.querySelector('#atlas-home'), browseTitle = document.querySelector('#browse-title');
+ const q = document.querySelector('#finder-input'), tiles = document.querySelector('#records');
+ const clearing = document.querySelector('.clear'), counter = document.querySelector('.result-count'), inspector = document.querySelector('#inspector'), paging = document.querySelector('#paging');
+ const materialFilter = document.querySelector('#recipe-filter');
+ const equipmentFilter=document.querySelector('#equipment-filters');
+ const library=home.querySelector('.catalogue-library'), layout=library.querySelector('.layout'), browse=layout.querySelector('.browse');
+ const indexHead=browse.querySelector('.spell-index-head'), indexTitle=indexHead.querySelector('h3'), jumpIndex=document.querySelector('#jump-spell-index');
+ const directory=document.querySelector('#catalogue-directory'),switcher=library.querySelector('.category-switch');
+ const crumb=document.querySelector('#catalogue-crumb'),title=document.querySelector('#catalogue-title');
+ const suggest=document.querySelector('#directory-suggestions'),suggestStatus=document.querySelector('#directory-status'),finderStack=q.closest('.finder-stack');
+ const featuredNames = ['長劍','LIFE 魔石','木杖','小太刀','水晶之劍','竹槍','巴爾巴洛劍','松葉杖','狩獵用刀','彈弓','短劍','檻之杖'];
+ const featured = featuredNames.map(name=>db.records.find(r=>r.title===name&&r.kind==='item')?.id).filter(Boolean);
+ const positions = new Map(featured.map((id,i)=>[id,i]));
+ const rows = [...db.records].sort((a,b)=>(positions.get(a.id)??Infinity)===(positions.get(b.id)??Infinity)?0:(positions.get(a.id)??Infinity)-(positions.get(b.id)??Infinity));
+ const index = rows.map(r=>({
+  r,
+  title:normalize(r.title),
+  aliases:(r.aliases??[]).map(normalize),
+  body:normalize([r.title,...(r.aliases??[]),r.tag,r.summary,db.regions[r.region],r.area,r.mapId,r.equipment?.stats,...(r.facts??[]).flat(),...(r.steps??[])].join(' ')),
+  points:[r.xy,r.entrance,r.exit,...(r.stone?.coordinates??[]),...(r.variants??[]).map(o=>o.xy)].filter(Boolean)
+ }));
+ const pageSize = () => state.type==='gem'?15:12;
+ const catalogueSlug=hash=>hash.startsWith('#/catalogue/')?hash.slice(12).split('?')[0]:'';
+ const catalogueRoute = hash => hash===''||hash==='#/home'||hash.startsWith('#/home?')||/^#(?:type|entry|q|page|stone)=/.test(hash)||catalogueSlug(hash)==='search'||bySlug.has(catalogueSlug(hash));
+ function browseHref({type='all',q='',stone=null,page=1,entry=null,filter=null}={}){
+  const p=new URLSearchParams();
+  if(q)p.set('q',q);
+  if(type==='recipe'&&stone)p.set('stone',stone);
+  if(type==='item'&&filter)for(const key of ef.keys)if(filter[key])p.set(key,filter[key]);
+  if(page>1)p.set('page',page);
+  if(entry)p.set('entry',entry);
+  return '#/catalogue/'+(slugs[type]??'search')+(p.size?'?'+p:'');
+ }
+ let state = read();
+ function read(hash=location.hash){
+  const canonical=hash.startsWith('#/catalogue/'),legacy=!hash.startsWith('#/'), queryString=canonical?hash.split('?').slice(1).join('?'):legacy?hash.slice(1):'';
+  const p=new URLSearchParams(queryString),id=p.get('entry'), query=(p.get('q')??'').trim().slice(0,100);
+  const rawType=canonical?bySlug.get(catalogueSlug(hash)):p.get('type');
+  const type=Object.hasOwn(slugs,rawType)?rawType:legacy&&!query&&entries.has(id)?categoryOf(entries.get(id)):'all';
+  const rawStone=(p.get('stone')??'').toLowerCase(),view=canonical||query||id||type!=='all'?(type==='all'?'search':'category'):'home';
+  return {view,query,type,stone:type==='recipe'&&Object.hasOwn(recipes.byStone,rawStone)?rawStone:null,filter:ef.read(p),page:Math.max(1,Math.floor(Number(p.get('page'))||1)),id:entries.has(id)?id:null};
+ }
+ const stateHref=(current=state,entry=current.id)=>current.view==='home'?'#/home':browseHref({type:current.type,q:current.query,stone:current.stone,filter:current.filter,page:current.page,entry});
+ function commit(method){
+  const hash=stateHref();
+  if(hash!==location.hash)history[method+'State'](method==='replace'?history.state:null,'',hash);
+ }
+ function matches(mode=state){
+  if(mode.view==='search'&&!mode.query)return entries.has(mode.id)?[entries.get(mode.id)]:[];
+  const raw=mode.query.normalize('NFKC').trim(), keyword=normalize(raw);
+  const xy=raw.match(/^\s*\(?\s*(\d{1,4})\s*[,，、/ ]\s*(\d{1,4})\s*\)?$/u);
+  const stone=mode.type==='recipe'?mode.stone?.toUpperCase():null;
+  const finish=list=>mode.type==='item'?ef.order(list,mode.filter.sort):list;
+  const pool=index.filter(o=>(mode.type==='all'||categoryOf(o.r)===mode.type)&&(!stone||o.r.recipe?.stones.includes(stone))&&(mode.type!=='item'||ef.allows(o.r,mode.filter)));
+  if(xy)return finish(pool.filter(o=>o.points.some(pair=>pair[0]===+xy[1]&&pair[1]===+xy[2])).map(o=>o.r));
+  if(!keyword)return finish(pool.map(o=>o.r));
+  const score=o=>o.title===keyword?100:o.aliases.includes(keyword)?96:o.title.startsWith(keyword)?88:o.title.includes(keyword)?82:o.aliases.some(a=>a.includes(keyword))?74:String(o.r.mapId)===keyword?68:o.body.includes(keyword)?24:0;
+  return finish(pool.map(o=>({r:o.r,score:score(o)})).filter(o=>o.score).sort((a,b)=>b.score-a.score).map(o=>o.r));
+ }
+ function artFor(r){
+  const art=media.entries[r.equipment?.id??r.id];
+  if(art)return {...art,kind:'sprite'};
+  const place=world.places[r.id];
+  if(place?.hasGroundAtCoordinate)return {kind:'terrain',src:'assets/world-previews/'+r.id+'.webp',width:240,height:180};
+  if(r.kind==='map'&&r.mapId)return {kind:'terrain',src:'../interactive-map/tiles/'+r.mapId+'.webp'};
+  return null;
+ }
+ function picture(art,alt=''){
+  if(!art)return '';
+  const size=art.width&&art.height?`width="${art.width}" height="${art.height}"`:'';
+  return `<img src="${esc(art.src)}" ${size} alt="${esc(alt)}" draggable="false">`;
+ }
+ const itemLabel=r=>r.equipment?.family?'武器 · '+r.equipment.family:r.tag??types[r.kind];
+ const statText=r=>r.stone?.aspect??(r.id===handbook.item.id?handbook.item.attack:r.equipment?.stats&&r.equipment.stats!=='無'?r.equipment.stats:r.xy?'XY '+coord(r.xy):r.mapId?r.mapId+'.dat':'');
+ const tier=r=>r.equipment?.tier?`<span class="tier" data-tier="${palette[r.equipment.tier]??''}">${esc(r.equipment.tier)}</span>`:'';
+ function spellArt(r){
+  const num=r.recipe?.number, def=num&&window.LS2SpellArt?.entries[num];
+  return def?{src:'assets/original/spells/'+num+'.gif',width:def[0],height:def[1],page:def[4],url:def[5]}:null;
+ }
+ function pictogram(art,fallback,cls=''){
+  return `<span aria-hidden="true" class="atlas-pictogram ${cls}${art?' has-image':''}">${picture(art)}<span class="pictogram-fallback">${icon(fallback)}</span></span>`;
+ }
+ function tile(r,active,compact){
+  const image=artFor(r), note=statText(r), href=stateHref(state,r.id);
+  if(r.recipe||compact){
+   const alternate=r.recipe?.variants.length>1;
+   const condition=alternate&&state.stone&&!r.recipe.variants.every(v=>v.gems.includes(state.stone.toUpperCase()))?'部分舊表用呢粒魔石':'舊表寫法有出入';
+   return `<a class="record spell-index-row${r.recipe?' recipe-card':''}${active?' selected':''}" href="${esc(href)}" data-entry="${esc(r.id)}" ${active?'aria-current="true"':''}>
+    ${pictogram(r.recipe?spellArt(r):image,glyphFor(r),'index-icon')}
+    <strong>${esc(r.title)}</strong>
+    ${alternate?`<span class="spell-index-alert" title="${esc(condition)}">${icon('alert')}<span class="sr">，${esc(condition)}</span></span>`:''}
+    ${icon('chevron')}</a>`;
+  }
+  return `<a class="record${active?' selected':''}" href="${esc(href)}" data-entry="${esc(r.id)}" ${active?'aria-current="true"':''}>
+   <span class="record-art ${image?.kind??'symbolic'}">${picture(image)}<span class="visual-fallback">${icon(glyphFor(r))}</span>${tier(r)}</span>
+   <span class="record-info"><strong>${esc(r.title)}</strong><span class="record-caption"><span>${esc(itemLabel(r))}</span>${note?`<span>${esc(note)}</span>`:''}</span></span>
+   ${icon('chevron')}</a>`;
+ }
+ function equipmentTable(records){
+  const field=(value,cls)=>`<td class="${cls}">${value}</td>`;
+  return `<table class="equipment-table" aria-labelledby="browse-title">
+   <thead><tr><th scope="col">名稱</th><th scope="col">能力</th><th scope="col">原表價格</th><th scope="col">色階</th></tr></thead>
+   <tbody>${records.map(r=>{
+    const active=r.id===state.id, href=stateHref(state,r.id), eq=r.equipment;
+    const price=ef.fields(r).price==='not-for-sale'?'非賣品':eq?.price??'—';
+    const ability=(eq?.stats??'—').split(/(\b[A-Z]{2,5}\s*[+-]\s*\d+\b)/u)
+     .map((part,i)=>i%2?`<span class="stat-token">${esc(part)}</span>`:esc(part)).join('');
+    return `<tr${active?' class="is-selected"':''}>
+     <th scope="row"><a class="equipment-link record${active?' selected':''}" href="${esc(href)}" data-entry="${esc(r.id)}" ${active?'aria-current="true"':''}>
+       ${pictogram(artFor(r),glyphFor(r),'table-icon')}<span class="table-name"><strong>${esc(r.title)}</strong><small>${esc(itemLabel(r))}</small></span>
+     </a></th>
+     ${field(ability,'table-stat')}
+     ${field(esc(price),'table-price')}
+     ${field(tier(r)||'—','table-tier')}
+    </tr>`;
+   }).join('')}</tbody>
+  </table>`;
+ }
+ function jump(r){
+  if(r.id===handbook.item.id){const x=handbook.item;return {label:'地圖定位：'+x.vendorName,url:'#/maps?region='+x.vendorRegion+'&focus='+x.vendorId};}
+  if(r.id===handbook.entrance.id){return {label:'查看 B1 西側路線',url:'#/maps/'+handbook.entrance.routeKey+'?from='+r.region+'&place='+r.id};}
+  if(r.map)return {label:'查看互動路線',url:'#/maps/'+r.map};
+  if(world.places[r.id])return {label:'查看地面局部圖',url:'#/maps/place-'+r.id};
+  return null;
+ }
+ function attribution(ids){
+  return ids.map(id=>db.sources[id]).filter(Boolean).map(s=>`<a href="${esc(s.url)}" title="${esc(s.name)}" target="_blank" rel="noopener noreferrer">${esc(s.short??s.name.split('｜')[0])}</a>`).join('<span aria-hidden="true"> · </span>');
+ }
+ function stoneDetails(stone){
+  const fmt=new Intl.NumberFormat('en-US');
+  const map=stone.map, mapURL=map?.route?'#/maps/'+map.route:map?.place&&world.places[map.place]?.hasGroundAtCoordinate?'#/maps/place-'+map.place:'';
+  return `<section class="stone-section" aria-label="取得方法">
+    <h3>取得方法</h3>
+    <dl class="stone-methods">${stone.methods.map(m=>`<div><dt>${esc(m.label)}</dt><dd>${esc(m.text)}<span class="stone-cite">來源：${attribution(m.refs)}</span></dd></div>`).join('')}</dl>
+    ${mapURL?`<a class="stone-map" href="${esc(mapURL)}">${icon('map')}${esc(map.label)}${icon('arrow')}</a>`:''}
+   </section>
+   <details class="stone-prices" open>
+    <summary>舊價記錄</summary>
+    <dl>${stone.prices.map(p=>`<div><dt>${esc(p.label)}</dt><dd><strong>${fmt.format(p.value)} G</strong><span>${esc(p.detail)}</span><span class="stone-cite">來源：${attribution(p.refs)}</span></dd></div>`).join('')}</dl>
+   </details>`;
+ }
+ function gemRecipes(r){
+  const code=r.id.replace(/-gem$/,'');
+  const list=recipes.byStone[code]??[];
+  if(!list.length)return '<section class="gem-recipes"><h3>可合成魔法</h3><p>已核對嘅合成表未見 FORCE；舊資料只記錄佢用於特定召喚卡。</p></section>';
+  const all=browseHref({type:'recipe',stone:code});
+  const leads=list.toSorted((a,b)=>Number(b.recipe.variants.length>1)-Number(a.recipe.variants.length>1)).slice(0,2);
+  return `<section class="gem-recipes"><h3>可合成魔法 <span>${list.length} 招</span></h3>
+   <ul>${leads.map(x=>`<li><a data-catalogue-jump href="${esc(browseHref({type:'recipe',stone:code,entry:x.id}))}">${pictogram(spellArt(x),'wand','index-icon')}${esc(x.title)}${x.recipe.variants.some(v=>!v.gems.includes(code.toUpperCase()))?'<small>部分來源</small>':''}<span class="gem-recipe-arrow">${icon('chevron')}</span></a></li>`).join('')}</ul>
+   <a class="stone-map" data-catalogue-jump href="${esc(all)}">睇晒用到 ${esc(code.toUpperCase())} 嘅配方 ${icon('arrow')}</a>
+  </section>`;
+ }
+ function composition(v,i,hasConflict,mpDiff){
+  const counts=new Map();
+  for(const code of v.gems)counts.set(code,(counts.get(code)??0)+1);
+  const repeated=[...counts].filter(([,n])=>n>1);
+  const sources=v.observations.map(o=>o.source);
+  const sourceNames=sources.map(key=>db.sources[key].name.split('｜')[0]).join(' · ');
+  return `<section class="recipe-formula" aria-label="${hasConflict?'舊表寫法 '+(i+1):'魔石用量同次序'}">
+   <h3><span>${hasConflict?'寫法 '+String.fromCharCode(65+i):'魔石次序'}</span><b>${icon('gem')}${v.gems.length} 粒</b></h3>
+   <p class="recipe-counts sr">${Array.from(counts,([code,n])=>esc(code)+' × '+n).join('　·　')}</p>
+   <ol class="recipe-sequence" role="list" aria-label="原表左至右次序">${v.gems.map((code,n)=>{
+    const id=code.toLowerCase()+'-gem', href=browseHref({type:'gem',entry:id});
+    return `<li><a href="${esc(href)}" data-catalogue-jump data-gem="${esc(code)}" aria-label="第 ${n+1} 格：${esc(code)} 魔石">
+     <span class="gem-slot-number" aria-hidden="true">${n+1}</span>${pictogram(artFor(entries.get(id)),'gem','ingredient-icon')}<span class="gem-slot-fallback" aria-hidden="true">${esc(code)}</span><span class="gem-slot-hint" aria-hidden="true">${esc(code)}</span>
+    </a>${n<v.gems.length-1?`<span class="slot-connector">${icon('chevron')}</span>`:''}</li>`;
+   }).join('')}</ol>
+   <div class="recipe-formula-foot">
+    ${repeated.length?`<div class="recipe-tally" aria-hidden="true">${repeated.map(([code,n])=>`<span>${pictogram(artFor(entries.get(code.toLowerCase()+'-gem')),'gem','tally-icon')} × ${n}</span>`).join('')}</div>`:''}
+    <details class="recipe-sources">
+     <summary>${icon('book')}<span>${hasConflict?esc(sourceNames):'來源 · '+sources.length}</span>${icon('chevron')}</summary>
+     <p class="stone-cite">${attribution(sources)}</p>
+    </details>
+   </div>
+   ${mpDiff?`<p class="recipe-mp-diff">${icon('bolt')} ${[...new Set(v.observations.map(o=>o.mp))].map(mp=>mp+' MP（'+v.observations.filter(o=>o.mp===mp).map(o=>esc(db.sources[o.source].name.split('｜')[0])).join('、')+'）').join('／')}</p>`:''}
+  </section>`;
+ }
+ function recipeSheet(r){
+  const x=r.recipe, pair=x.orderPair?entries.get('recipe-'+x.orderPair):null;
+  const one=x.variants.every(v=>v.gems.length===1);
+  const orderText=one?'原表只有一格，冇先後之分。操作說明提到兩粒起，未有實測確認單格點登錄。':x.order==='identical'?'全部同款，冇可調換嘅先後差別。':pair?'同一組魔石，頭兩格對調，舊表就列為另一招。':'建議跟原表左至右次序；舊資料未逐招證實調換可唔可以。';
+  const labels=x.variants.flatMap(v=>v.observations).filter(o=>o.label!==r.title);
+  const art=spellArt(r);
+  return `<article class="entry-sheet recipe-sheet"><div class="entry-body">
+   <header class="spell-heading">${pictogram(art,'wand','spell-hero-icon')}
+    <div><h2 tabindex="-1">${esc(r.title)}</h2>
+     <div class="spell-meta">${x.mps.length===1?`<span title="舊表消耗">${icon('bolt')}${x.mps[0]} MP</span>`:''}
+      ${x.variants.length>1?`<span class="spell-conflict">${icon('alert')}${x.variants.length} 種舊表寫法</span>`:''}
+     </div>
+    </div>
+   </header>
+   ${x.variants.map((v,i)=>composition(v,i,x.variants.length>1,x.mps.length>1)).join('')}
+   ${pair?`<div class="spell-pair">${icon('swap')}<span>頭兩格對調</span><a data-catalogue-jump href="${esc(browseHref({type:'recipe',entry:pair.id}))}">對照 ${esc(pair.title)} ${icon('arrow')}</a></div>`:''}
+   <details class="recipe-notes"><summary>${icon('book')}<span>次序同核對說明</span>${icon('chevron')}</summary>
+    <p class="recipe-order">${esc(orderText)}</p>
+    ${x.note?`<p class="recipe-note">${esc(x.note)}</p>`:''}
+    ${labels.length?`<ul>${labels.map(o=>`<li>${esc(o.label)} · ${esc(db.sources[o.source].name.split('｜')[0])}</li>`).join('')}</ul>`:''}
+    <p>逐格按舊表圖片同<a href="${esc(db.sources['recipe-legend'].url)}" target="_blank" rel="noopener noreferrer">天魂圖例</a>核對。數字係合成欄位置，唔代表每次施法會消耗同數量魔石。</p>
+    <p><a href="${esc(db.sources['recipe-controls'].url)}" target="_blank" rel="noopener noreferrer">卡哇伊樂園操作說明</a>只講排列正確先顯示招名，唔代表每招都驗證過。${art?` <a href="${esc(art.page)}" target="_blank" rel="noopener noreferrer">法術原圖出處</a>。`:''}</p>
+    ${r.sources.includes('recipe-sauwima-tw')?`<p><a href="${esc(db.sources['recipe-sauwima-tw'].url)}" target="_blank" rel="noopener noreferrer">沙威馬論壇備份</a>同香港鏡像係同一份表。</p>`:''}
+   </details>
+  </div></article>`;
+ }
+ function inspect(r){
+  if(!r){inspector.innerHTML=`<div class="inspector-idle">${icon('book')}<p>揀一筆條目睇詳情</p></div>`;return;}
+  if(r.recipe){inspector.innerHTML=recipeSheet(r);return;}
+  const item=handbook.item,dojo=handbook.entrance, sword=r.id===item.id, atDojo=r.id===dojo.id, img=artFor(r), action=jump(r);
+  const vendorGround=sword?world.places[item.vendorId]:null;
+  const vendorShot=vendorGround?.hasGroundAtCoordinate?vendorGround.src:null;
+  const backdrop=vendorShot?`<img class="exhibit-background" src="${esc(vendorShot)}" alt="">`:'';
+  const photoLabel=r.stone?'精靈聯盟 · 原站魔石圖':sword&&vendorShot?'拉蘭城 · 舊版地面圖':img?.kind==='terrain'?(r.kind==='map'?'重建底圖':'地面局部圖'):img?'原站物品配圖':'分類圖示';
+  const numeric=sword?[['攻擊',item.attack],['舊記售價',item.price]]:r.equipment?[['原表能力',r.equipment.stats??'未記錄'],['原表價格',r.equipment.price??'未記錄']]:r.xy?[['地面座標',coord(r.xy)]]:r.mapId?[['入口',coord(r.entrance)],['出口',coord(r.exit)]]:[];
+  const related=[...new Set(r.related??[])].map(id=>entries.get(id)).filter(Boolean);
+  const raw=r.stone?[]:r.equipment?[['武器類型',r.equipment.family],['裝備色階',r.equipment.tierOriginal],['原表能力',r.equipment.stats??'未記錄'],['原表價格',r.equipment.price??'未記錄'],...(r.facts??[])]:r.facts??[];
+  const links=(r.sources??[]).map(id=>db.sources[id]).filter(Boolean).filter((v,i,a)=>a.findIndex(w=>w.url===v.url)===i);
+  inspector.innerHTML=`<article class="entry-sheet${r.stone?' stone-sheet':''}">
+   <div class="exhibit ${img?.kind??'symbolic'}${vendorShot?' has-landscape':''}">
+    ${backdrop}${picture(img,img?.kind==='sprite'?r.title+'原站配圖':'')}
+    <span class="visual-fallback">${icon(glyphFor(r))}</span>
+    <span class="photo-label">${esc(photoLabel)}</span>
+   </div>
+   <div class="entry-body">
+    <h2 tabindex="-1">${esc(r.title)}</h2>
+    <div class="entry-category"><span>${esc(itemLabel(r))}</span>${tier(r)}${r.region!=='general'?`<span>${esc(db.regions[r.region])}</span>`:''}</div>
+    ${r.stone&&recipes.byStone[r.id.slice(0,-4)]?.length?`<a class="stone-map recipe-shortcut" data-catalogue-jump href="${esc(browseHref({type:'recipe',stone:r.id.slice(0,-4)}))}">可合成 ${recipes.byStone[r.id.slice(0,-4)].length} 招魔法 ${icon('arrow')}</a>`:''}
+    ${numeric.length?`<dl class="entry-values">${numeric.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:''}
+    <div class="entry-blurb">${atDojo?`<h3>入迷宮前</h3><p>${esc(dojo.prerequisite)}</p><p class="caution">${esc(dojo.caution)}</p>`:`<p>${esc(sword?item.vendorNote:r.summary)}</p>${r.note?`<p class="caution">${esc(r.note)}</p>`:''}`}</div>
+    ${action?`<a class="map-action" href="${esc(action.url)}">${icon('map')}${esc(action.label)}${icon('arrow')}</a>`:''}
+    ${r.stone?stoneDetails(r.stone):''}
+    ${r.stone?gemRecipes(r):''}
+    ${r.id==='magic-gems'?`<a class="map-action" data-catalogue-jump href="${browseHref({type:'recipe'})}">${icon('wand')}查看全部魔法配方 ${icon('arrow')}</a>`:''}
+    ${r.steps?.length?`<details><summary>任務流程</summary><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:''}
+    ${related.length?`<details><summary>相關條目</summary><ul class="related-list">${related.map(p=>`<li><a data-catalogue-jump href="${esc(browseHref({type:categoryOf(p),entry:p.id}))}"><span>${esc(p.title)}</span>${icon('arrow')}</a></li>`).join('')}</ul></details>`:''}
+    <details><summary>原表與資料來源</summary>
+     ${raw.length?`<dl class="original-values">${raw.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:''}
+     ${r.variants?.length?`<p>${r.variants.map(v=>esc(coord(v.xy)+' · '+(db.sources[v.source]?.name??''))).join('<br>')}</p>`:''}
+     <ul class="sources">${links.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} ${icon('external')}</a></li>`).join('')}</ul>
+     <p>「已對照」唔等於現行遊戲實測，未記錄唔代表不存在。</p>
+    </details>
+   </div>
+  </article>`;
+ }
+ const categoryHref=type=>type==='map'?'#/maps':type==='quest'?'#/quests':browseHref({type});
+ const door=(type,description,visual='')=>`<a class="directory-door door-${type}" href="${categoryHref(type)}" aria-label="${type==='map'?'互動地圖':types[type]}">
+  ${visual}<span class="door-label"><strong>${type==='map'?'互動地圖':types[type]}</strong><small>${description}</small></span>${icon('arrow')}</a>`;
+ const sample=(id,cls='')=>{const r=entries.get(id);return r?pictogram(r.recipe?spellArt(r):artFor(r),glyphFor(r),cls):pictogram(null,'book',cls);};
+ const smallDoor=(type,desc)=>door(type,desc,`<span class="door-symbol" aria-hidden="true">${icon(icons[type])}</span>`);
+ function renderDirectory(){
+  if(directory.childElementCount)return;
+  directory.innerHTML=`<section class="directory-section" aria-labelledby="gear-heading">
+   <h2 id="gear-heading">裝備與魔法</h2>
+   <div class="gear-doorways">
+    ${door('item','武器、裝備同任務道具',sample(handbook.item.id,'door-sprite'))}
+    ${door('gem','魔石原圖同取得方法',sample('life-gem','door-sprite'))}
+    ${door('recipe','魔石用量、次序同配方對照',sample('recipe-1000','door-sprite'))}
+   </div></section>
+   <section class="directory-section world-doorways" aria-labelledby="explore-heading">
+    <h2 id="explore-heading">探索樂園</h2>
+    <div class="journey-doorways">
+     ${smallDoor('map','世界地圖、入口同迷宮路線')}
+     <div class="journey-links">
+      ${smallDoor('quest','前置、流程同升階')}
+      ${smallDoor('place','村莊、商店同座標')}
+      ${smallDoor('monster','出沒地點同掉落')}
+      ${smallDoor('system','技能同遊戲機制')}
+     </div>
+    </div></section>`;
+ }
+ function hideSuggestions(){suggest.hidden=true;suggestStatus.textContent='';}
+ function showSuggestions(){
+  clearing.hidden=!q.value;
+  const query=q.value.trim().slice(0,100);
+  if(!query){hideSuggestions();suggest.replaceChildren();return;}
+  const list=matches({view:'search',type:'all',query}), href=browseHref({q:query});
+  suggest.innerHTML=list.length?`<ul aria-label="搜尋建議">${list.slice(0,5).map(r=>`<li><a data-catalogue-jump href="${esc(browseHref({type:categoryOf(r),entry:r.id}))}">
+    ${sample(r.id,'suggestion-icon')}<strong>${esc(r.title)}</strong><small>${esc(types[categoryOf(r)])}</small>${icon('chevron')}
+   </a></li>`).join('')}</ul><a class="search-more" data-catalogue-jump href="${esc(href)}">查看搜尋結果 <span>${list.length} 筆 ${icon('arrow')}</span></a>`
+   :'<p>搵唔到相符條目，試下別名或者 XY 座標。</p>';
+  suggest.hidden=false;suggestStatus.textContent=list.length?`${list.length} 筆搜尋結果`:'搵唔到相符條目';
+ }
+ function syncSurface(){
+  const atHome=state.view==='home', label=atHome?'樂園圖鑑':state.view==='search'?'搜尋圖鑑':types[state.type];
+  home.classList.toggle('is-directory',atHome);
+  home.classList.toggle('is-catalogue-page',!atHome);
+  library.hidden=atHome;directory.hidden=!atHome;crumb.hidden=atHome;
+  equipmentFilter.hidden=state.type!=='item';
+  crumb.querySelector('[aria-current]').textContent=label;title.textContent=label;
+  document.title=label+'｜樂園資料庫';
+  q.placeholder=state.view==='category'?'搜尋'+label+'…':'搜尋名稱、別名或 XY 座標…';
+  clearing.hidden=!q.value;
+  if(atHome){renderDirectory();hideSuggestions();return;}
+  if(state.type==='item')syncEquipment();
+  hideSuggestions();
+  switcher.querySelector('nav').innerHTML=Object.entries(types).map(([type,label])=>`<a href="${esc(type==='all'?browseHref({q:state.query}):categoryHref(type))}" ${state.type===type?'aria-current="page"':''}>${icon(icons[type]??'search')}${esc(type==='all'?'搜尋全站':type==='map'?'互動地圖':label)}</a>`).join('');
+ }
+ equipmentFilter.innerHTML=`<div class="equipment-families" role="group" aria-label="裝備類型">
+  ${ef.groups.family.map(([key,label,glyph])=>`<button type="button" data-family="${key}" aria-pressed="false">${icon(glyph)}<span>${label}</span></button>`).join('')}
+ </div><div class="equipment-refinements">
+  ${[['tier','色階'],['price','價格記錄'],['sort','排序']].map(([key,label])=>`<label><span>${label}</span><select name="${key}">${ef.groups[key].map(([value,caption])=>`<option value="${value}">${caption}</option>`).join('')}</select></label>`).join('')}
+  <button type="button" class="equipment-reset" hidden>${icon('close')}重設篩選</button>
+ </div>`;
+ function syncEquipment(){
+  for(const b of equipmentFilter.querySelectorAll('[data-family]'))b.setAttribute('aria-pressed',String(b.dataset.family===state.filter.family));
+  for(const select of equipmentFilter.querySelectorAll('select'))select.value=state.filter[select.name];
+  equipmentFilter.querySelector('.equipment-reset').hidden=!ef.keys.some(k=>state.filter[k]);
+ }
+ function equipmentChange(filter){
+  state={...state,filter,page:1,id:null};render('push');
+ }
+ equipmentFilter.addEventListener('click',e=>{
+  const family=e.target.closest('[data-family]');
+  if(family&&family.dataset.family!==state.filter.family)equipmentChange({...state.filter,family:family.dataset.family});
+  if(e.target.closest('.equipment-reset')){
+   equipmentChange(ef.read(new URLSearchParams()));
+   equipmentFilter.querySelector('[data-family=""]').focus({preventScroll:true});
+  }
+ });
+ equipmentFilter.addEventListener('change',e=>{
+  if(e.target.matches('select')&&ef.keys.includes(e.target.name))equipmentChange({...state.filter,[e.target.name]:e.target.value});
+ });
+ function render(updateURL){
+  syncSurface();
+  if(state.view==='home'){
+   home.classList.remove('is-recipe-view');tiles.replaceChildren();inspector.replaceChildren();paging.replaceChildren();
+   if(updateURL)commit(updateURL);
+   return;
+  }
+  const batch=pageSize();
+  const list=matches(), pages=Math.max(1,Math.ceil(list.length/batch));
+  state.page=Math.min(pages,state.page);
+  const shown=list.slice((state.page-1)*batch,state.page*batch);
+  const current=shown.find(r=>r.id===state.id)??(state.type==='recipe'||state.query?shown[0]:null)??null;
+  const spellView=state.type==='recipe'||Boolean(current?.recipe);
+  state.id=current?.id??null;
+  if(updateURL)commit(updateURL);
+  browseTitle.textContent=state.query?'搜尋結果':state.type==='recipe'?'瀏覽法術':state.view==='search'?'搜尋結果':'瀏覽條目';
+  counter.textContent=state.type==='recipe'?`${list.length} 招`:`${list.length} 筆條目`;
+  home.classList.toggle('is-recipe-view',spellView);
+  layout.classList.toggle('layout--recipes',spellView);
+  layout.classList.toggle('layout--empty',spellView&&!shown.length);
+  layout.classList.toggle('layout--catalogue-list',!spellView&&!current);
+  inspector.hidden=!current;
+  inspector.setAttribute('aria-label',spellView?'配方詳情':'條目快覽');
+  if(spellView && layout.firstElementChild!==inspector)layout.prepend(inspector);
+  else if(!spellView && layout.lastElementChild!==inspector)layout.append(inspector);
+  indexHead.hidden=!spellView||!shown.length;
+  indexTitle.querySelector('span').textContent=state.type==='recipe'?'法術索引':'搜尋結果';
+  jumpIndex.hidden=!spellView||!shown.length;
+  materialFilter.hidden=!state.stone;
+  materialFilter.innerHTML=state.stone?`<span>用到 ${esc(state.stone.toUpperCase())} 魔石（任何來源）</span><a class="stone-map" data-catalogue-jump href="${esc(browseHref({type:'recipe',q:state.query}))}">清除魔石篩選</a>`:'';
+  tiles.innerHTML=shown.length?(state.type==='item'?equipmentTable(shown):`<div class="record-grid">${shown.map(r=>tile(r,r.id===state.id,spellView)).join('')}</div>`):
+   `<div class="empty"><h2>${state.query?`搵唔到「${esc(state.query)}」`:state.view==='search'?'輸入要搵嘅名稱或座標':'冇符合條件嘅條目'}</h2>
+    <p>${state.view==='search'&&!state.query?'亦可以由圖鑑首頁揀分類。':'試下別名或座標，或者清除搜尋。'}</p>
+    ${state.query||state.stone||(state.type==='item'&&ef.keys.some(k=>state.filter[k]))?'<button type="button" data-reset>清除篩選</button>':'<a href="#/home">返回分類入口 →</a>'}</div>`;
+  paging.innerHTML=pages>1?`<button type="button" data-page="${state.page-1}" aria-label="上一頁" title="上一頁" ${state.page===1?'disabled':''}>${spellView?icon('chevron'):'上一頁'}</button><span>${state.page} / ${pages}</span><button type="button" data-page="${state.page+1}" aria-label="下一頁" title="下一頁" ${state.page===pages?'disabled':''}>${spellView?icon('chevron'):'下一頁'}</button>`:'';
+  inspect(current);
+ }
+ function select(id){
+  if(!entries.has(id))return;
+  state.id=id;
+  render('push');
+  focusDetail();
+ }
+ function focusDetail(){
+  const heading=inspector.querySelector('h2');
+  heading?.focus({preventScroll:true});
+  if(matchMedia('(max-width: 820px)').matches)heading?.scrollIntoView({block:'start'});
+ }
+ jumpIndex.addEventListener('click',()=>{
+  indexTitle.focus({preventScroll:true});indexTitle.scrollIntoView({block:'start'});
+ });
+ const viewKey=()=>state.view+'-'+state.type;
+ function applyLocation(hash){
+  state=read(hash);q.value=state.query;switcher.open=false;resolvePage();
+ }
+ function goTo(hash,focus='heading'){
+  const prior=viewKey();applyLocation(hash);render('push');
+  if(prior!==viewKey())window.scrollTo(0,0);
+  if(focus==='entry'&&state.id)focusDetail();
+  else title.focus({preventScroll:true});
+ }
+ function search(){
+  if(state.view==='home'){showSuggestions();return;}
+  state={...state,query:q.value.trim().slice(0,100),page:1,id:null};render('replace');
+ }
+ q.addEventListener('input',event=>{if(!event.isComposing)search();});
+ q.addEventListener('compositionend',search);
+ q.addEventListener('focus',()=>{if(state.view==='home'&&q.value)showSuggestions();});
+ q.closest('form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const query=q.value.trim().slice(0,100);
+  if(state.view==='home'){if(query)goTo(browseHref({q:query}));}
+  else select(state.id??tiles.querySelector('.record')?.dataset.entry);
+ });
+ clearing.addEventListener('click',()=>{q.value='';search();q.focus();});
+ home.querySelectorAll('[data-example]').forEach(button=>button.addEventListener('click',()=>{
+  const query=button.dataset.example,r=matches({view:'search',type:'all',query})[0];
+  goTo(browseHref({q:query,entry:r?.id}),'entry');
+ }));
+ finderStack.addEventListener('focusout',e=>{if(e.relatedTarget&&!finderStack.contains(e.relatedTarget))hideSuggestions();});
+ finderStack.addEventListener('keydown',e=>{
+  if(suggest.hidden||e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();q.focus();hideSuggestions();return;}
+  if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+  const links=[...suggest.querySelectorAll('a')];if(!links.length)return;
+  const pos=links.indexOf(e.target),next=e.key==='ArrowDown'?Math.min(pos+1,links.length-1):pos-1;
+  e.preventDefault();(links[next]??q).focus();
+ });
+ switcher.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&switcher.open){e.preventDefault();switcher.open=false;switcher.querySelector('summary').focus();}
+ });
+ paging.addEventListener('click',event=>{
+  const b=event.target.closest('[data-page]');
+  if(!b||b.disabled)return;
+  state.page=+b.dataset.page; state.id=null;render('push');
+  tiles.querySelector('.record')?.focus({preventScroll:true});
+  (layout.classList.contains('layout--recipes')?indexHead:browseTitle).scrollIntoView({block:'nearest'});
+ });
+ document.addEventListener('click',event=>{
+  if(home.hidden||!home.contains(event.target))return;
+  const hop=event.target.closest('[data-catalogue-jump]');
+  if(hop&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&event.button===0){
+   event.preventDefault();
+   goTo(hop.hash,read(hop.hash).id?'entry':'heading');
+   return;
+  }
+  const link=event.target.closest('[data-entry]');
+  if(link&&tiles.contains(link)&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&event.button===0){event.preventDefault();select(link.dataset.entry);}
+  if(event.target.closest('[data-reset]')){state={...state,query:'',stone:null,filter:ef.read(new URLSearchParams()),page:1,id:null};q.value='';render('push');q.focus();}
+ });
+ document.addEventListener('pointerdown',e=>{if(!finderStack.contains(e.target))hideSuggestions();if(!switcher.contains(e.target))switcher.open=false;});
+ document.addEventListener('error',event=>{
+  if(!(event.target instanceof HTMLImageElement))return;
+  const pictogram=event.target.closest('.atlas-pictogram');
+  if(pictogram){pictogram.classList.remove('has-image');event.target.hidden=true;return;}
+  const parent=event.target.closest('.record-art,.exhibit');
+  if(parent&&event.target.classList.contains('exhibit-background'))event.target.hidden=true;
+  else if(parent){event.target.hidden=true;parent.classList.add('missing-art');}
+ },true);
+ document.addEventListener('keydown',event=>{if(!home.hidden&&event.key==='/'&&!event.metaKey&&!event.ctrlKey&&!event.altKey&&!event.target.matches('input,textarea,select,[contenteditable=true]')){event.preventDefault();q.focus();}});
+ window.addEventListener('hashchange',()=>{
+  if(!catalogueRoute(location.hash))return;
+  const prior=viewKey();
+  applyLocation(location.hash);
+  render(location.hash && !location.hash.startsWith('#/')?'replace':undefined);
+  if(!home.hidden&&prior!==viewKey()){window.scrollTo(0,0);title.focus({preventScroll:true});}
+ });
+ // Resolve the selected record on pasted URLs, even if it is outside page one.
+ function resolvePage(){
+  if(state.id){
+   const i=matches().findIndex(r=>r.id===state.id);
+   if(i>=0)state.page=Math.floor(i/pageSize())+1;
+  }
+ }
+ window.LS2AtlasCatalogue={isRoute:catalogueRoute};
+ if(catalogueRoute(location.hash)){
+  applyLocation(location.hash);
+  render(location.hash&&!location.hash.startsWith('#/')?'replace':undefined);
+ }
+})();

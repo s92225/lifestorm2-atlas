@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="樂園 LifeStorm 2 玩家資料庫：互動紅線地圖、任務、地點與物品。保留舊資料來源和未完成項目。">
+<title>樂園資料庫</title>
+<meta name="theme-color" content="#f6f7f5">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="visuals.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="review.css"><link rel="stylesheet" href="handbook.css"><link rel="stylesheet" href="home.css">
+<script src="data.js" defer></script><script src="catalogues.js" defer></script><script src="enrich.js" defer></script>
+<script src="../interactive-map/route-geometry.js" defer></script><script src="../interactive-map/routes.js" defer></script>
+<script src="atlas-template.js" defer></script><script src="atlas.js" defer></script><script src="media.js" defer></script><script src="visuals.js" defer></script><script src="world-data.js" defer></script><script src="handbook-data.js" defer></script><script src="world.js" defer></script><script src="app.js" defer></script>
+</head><body>  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 40 40"><path d="M20 2 38 20 20 38 2 20 20 2Z"/><path d="m9 20 11-11 11 11-11 11-5-5 10-10"/><circle cx="25" cy="16" r="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6-5.7 6-11a6 6 0 0 0-12 0c0 5.3 6 11 6 11Z"/><circle cx="12" cy="10" r="2"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c4-4 7 3 13-.5v10c-6 3.5-9-3.5-13 .5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h18M3 18h18M8 3v6m8 6v6"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1Zm0 0v16"/></symbol>
+    <symbol id="i-sword" viewBox="0 0 24 24"><path d="m5 19 4-4m-3-4 7 7M9 14 19 4h3v3L12 17M3 20l1-2 3 3-2 1Z"/></symbol>
+    <symbol id="i-bow" viewBox="0 0 24 24"><path d="M5 4c12-2 17 3 15 15L5 4Zm0 0v15h15M3 21 19 5m-5 0h5v5"/></symbol>
+    <symbol id="i-spear" viewBox="0 0 24 24"><path d="M3 21 16 8m-2-3 8-3-3 8-5-5Z"/></symbol>
+    <symbol id="i-axe" viewBox="0 0 24 24"><path d="M5 22 16 3m-3 4c-5-2-8-1-10 3l7 4m6-10c5 0 7 3 6 8l-7-2"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M5 21 16 10m0-8 2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4ZM4 4v4M2 6h4"/></symbol>
+    <symbol id="i-claw" viewBox="0 0 24 24"><path d="m5 20 2-9 3-8-1 10 2 7m0 0 2-10 3-8-1 11 2 7m0 0 2-7 3-7-1 9-2 5M5 20h14"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 4v6c0 5-5 8-8 10-3-2-8-5-8-10V6l8-4Zm0 0v20"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 13-10 13Z"/></symbol>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="m3 8 5-5h8l5 5-9 13L3 8Zm0 0h18M8 3l4 18 4-18"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9m3-10v12"/></symbol>
+    <symbol id="i-letter" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="i-cave" viewBox="0 0 24 24"><path d="m2 21 5-16 5-3 5 4 5 15H2Zm6 0v-6l4-6 4 6v6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-7 5 8"/></symbol>
+  </svg>
+
+<a class="skip" href="#content">跳到頁面內容</a>
+<header class="site-header">
+ <div class="header-top wrap">
+  <a class="brand" href="#/home" aria-label="樂園資料庫首頁"><svg class="icon brand-mark" aria-hidden="true"><use href="#i-brand"/></svg><span><strong>樂園資料庫</strong><small>LifeStorm 2 · 玩家手冊</small></span></a>
+  <div id="header-search-slot" class="header-search-slot"><form class="global-search" id="global-search" role="search"><label for="global-q" class="sr">搜尋全站名稱、座標或地圖編號</label><input id="global-q" name="q" type="search" placeholder="搜尋物品、地名或座標…" autocomplete="off" aria-describedby="quick-search-help"><button type="submit" aria-label="搜尋全站" title="搜尋全站"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="catalogue-search-label">搜尋</span></button><span class="sr" id="quick-search-help">輸入即有快覽；用向下鍵或 Tab 瀏覽，Enter 查看全部結果。</span><span class="sr" id="quick-search-status" role="status"></span><div class="quick-search" id="quick-search" aria-label="搜尋快覽" hidden></div></form></div>
+  <span class="preview-label">本機預覽</span>
+ </div>
+ <nav class="site-nav wrap" id="site-nav" aria-label="主要導覽"></nav>
+</header>
+<main id="content" class="wrap" tabindex="-1"></main>
+<footer class="site-footer wrap"><span>樂園資料庫 · 玩家資料整理</span><span class="footer-links"><a href="#/coverage">收錄進度與資料來源</a><a href="LifeStorm2-遊戲資料手冊.md" download>遊戲資料 Markdown</a></span><span>舊版資料，未於現行遊戲實測</span></footer>
+<div id="live" class="sr" role="status"></div>
+<dialog id="image-dialog" aria-labelledby="image-dialog-title"><header><h2 id="image-dialog-title"></h2><button type="button" id="close-image" aria-label="關閉圖片" title="關閉圖片"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header><div id="image-dialog-body"></div></dialog>
+<noscript><p class="wrap">需要啟用 JavaScript 才能使用搜尋與互動地圖。<a href="https://omega.idv.tw/gif/LIFESTORM2/ls2-mickis/lsdata/lstop.html">前往原始資料索引</a>。</p></noscript>
+</body></html>

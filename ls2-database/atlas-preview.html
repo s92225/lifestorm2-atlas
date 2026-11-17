@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="theme-color" content="#f5f5f5">
+ <title>樂園圖鑑｜樂園資料庫</title>
+ <link rel="stylesheet" href="style.css">
+ <link rel="stylesheet" href="atlas.css">
+ <link rel="stylesheet" href="visuals.css">
+ <link rel="stylesheet" href="world.css">
+ <link rel="stylesheet" href="review.css">
+ <link rel="stylesheet" href="handbook.css">
+ <link rel="stylesheet" href="atlas-preview.css">
+ <link rel="stylesheet" href="atlas-edition.css">
+ <link rel="stylesheet" href="atlas-directory.css">
+ <link rel="stylesheet" href="atlas-reference.css">
+ <link rel="stylesheet" href="timecastle.css">
+ <script src="data.js" defer></script>
+ <script src="catalogues.js" defer></script>
+ <script src="enrich.js" defer></script>
+ <script src="media.js" defer></script>
+ <script src="magic-stones.js" defer></script>
+ <script src="archive-findings.js" defer></script>
+ <script src="magic-recipe-data.js" defer></script>
+ <script src="magic-recipes.js" defer></script>
+ <script src="spell-art.js" defer></script>
+ <script src="equipment-filters.js" defer></script>
+ <script src="handbook-data.js" defer></script>
+ <script src="../interactive-map/route-geometry.js" defer></script>
+ <script src="../interactive-map/routes.js" defer></script>
+ <script src="temple-map-data.js" defer></script>
+ <script src="temple-route-data.js" defer></script>
+ <script src="dungeon-archive-data.js" defer></script>
+ <script src="griffin-map-data.js" defer></script>
+ <script src="govan-map-data.js" defer></script>
+ <script src="timecastle-data.js" defer></script>
+ <script src="timecastle.js" defer></script>
+ <script src="atlas-template.js" defer></script>
+ <script src="atlas.js" defer></script>
+ <script src="world-data.js" defer></script>
+ <script src="visuals.js" defer></script>
+ <script src="world.js" defer></script>
+ <script src="atlas-preview.js" defer></script>
+ <script src="app.js" defer></script>
+</head>
+<body class="atlas-edition">
+ <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 40 40"><path d="M3 20 20 3l17 17-17 17L3 20Z"/><path d="m10 20 10-10 10 10-10 10-6-6m0-4 6-6 6 6-6 6"/><path d="m17 20 3-3 3 3-3 3Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Zm6-2v14m6-12v14"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10s-7-5-7-10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.25"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C8 2 4 3 2 4v16c4-2 8-2 10 0 2-2 6-2 10 0V4c-2-1-6-2-10 1Zm0 0v15"/></symbol>
+  <symbol id="i-sword" viewBox="0 0 24 24"><path d="m9 14 9-10 3-1-1 4-9 9m-5-4 6 6m-2-2-5 5-2-2 5-5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c5-3 8 3 14 0v9c-6 3-9-3-14 0"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h18M3 18h18M8 3v6m8 6v6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></symbol>
+  <symbol id="i-bow" viewBox="0 0 24 24"><path d="M5 4c12-2 17 3 15 15L5 4Zm0 0v15h15M3 21 19 5m-5 0h5v5"/></symbol>
+  <symbol id="i-spear" viewBox="0 0 24 24"><path d="m3 21 16-16m-2-3 5 5-6 6"/></symbol>
+  <symbol id="i-axe" viewBox="0 0 24 24"><path d="m5 22 16-19m-3 4c-5-2-8-1-10 3l7 4"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m5 21 16-16m-5-2v6m-3-3h6"/></symbol>
+  <symbol id="i-claw" viewBox="0 0 24 24"><path d="m4 20 4-16m3 16 4-16m3 16 4-16"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6l8-3Z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21S2 14 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 6-10 13-10 13Z"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="m3 8 5-5h8l5 5-9 13L3 8Zm0 0h18M8 3l4 18 4-18"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9h-4a1.5 1.5 0 0 0 0 3h2a1.5 1.5 0 0 1 0 3H9m3-8v10"/></symbol>
+  <symbol id="i-letter" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>
+  <symbol id="i-cave" viewBox="0 0 24 24"><path d="M2 20 9 6l5 3 8 11H2Zm8 0 3-6 4 6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 18 5-5 4 4 4-5 5 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.9 3.4 17.8A1.5 1.5 0 0 0 4.8 20h14.4a1.5 1.5 0 0 0 1.4-2.2L13.7 4.9a1.9 1.9 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3.5h.01"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></symbol>
+ </svg>
+ <a class="skip" href="#content">跳到內容</a>
+ <header class="masthead">
+  <div class="frame mast-inner">
+   <a class="wordmark" href="#/home" aria-label="樂園資料庫首頁"><svg class="icon mark" aria-hidden="true"><use href="#i-logo"/></svg><span><b>樂園資料庫</b><small>LifeStorm 2</small></span></a>
+   <nav id="site-nav" aria-label="主要導覽">
+    <a href="#/home" data-page="home" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>圖鑑</a>
+    <a href="#/maps" data-page="maps"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>地圖</a>
+    <a href="#/quests" data-page="quests"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg>攻略</a>
+   </nav>
+   <span class="local-tag">本機預覽</span>
+  </div>
+ </header>
+ <main id="content" class="frame" tabindex="-1">
+  <div id="atlas-home">
+   <nav id="catalogue-crumb" class="catalogue-crumb" aria-label="所在位置" hidden>
+    <a href="#/home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>圖鑑首頁</a>
+    <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg><span aria-current="page"></span>
+   </nav>
+   <section class="home-scene" aria-labelledby="catalogue-title">
+    <div class="home-lookup">
+     <h1 id="catalogue-title" tabindex="-1">樂園圖鑑</h1>
+     <p>揀一個分類，或者直接搜尋《樂園》嘅舊版資料。</p>
+     <div class="finder-stack">
+      <form class="finder" role="search">
+       <label class="sr" for="finder-input">搜尋圖鑑</label>
+       <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+       <input id="finder-input" name="q" type="search" placeholder="搜尋名稱、別名或 XY 座標…" autocomplete="off" aria-controls="directory-suggestions">
+       <button class="clear" type="button" aria-label="清除搜尋" hidden><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+       <button class="finder-submit" type="submit" aria-label="提交搜尋" title="搜尋"><span>搜尋圖鑑</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+      </form>
+      <div id="directory-suggestions" hidden></div><div id="directory-status" class="sr" role="status"></div>
+     </div>
+     <div class="home-examples"><span>試搜</span><button type="button" data-example="長劍">長劍</button><button type="button" data-example="冒險道場">冒險道場</button><button type="button" data-example="大回復彈">大回復彈</button></div>
+    </div>
+   </section>
+   <div id="catalogue-directory"></div>
+   <section class="catalogue-library" aria-labelledby="browse-title" hidden>
+    <div class="library-head"><h2 id="browse-title">瀏覽圖鑑</h2><div class="library-tools"><p class="result-count" role="status"></p><details class="category-switch"><summary><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>切換分類</span></summary><nav aria-label="圖鑑分類"></nav></details><button type="button" id="jump-spell-index" hidden aria-label="揀法術" aria-controls="spell-index" title="揀法術"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg></button></div></div>
+    <div id="equipment-filters" hidden></div>
+    <div id="recipe-filter" hidden></div>
+    <div class="layout">
+     <div class="browse" id="spell-index"><div class="spell-index-head" hidden><h3 id="spell-index-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>法術索引</span></h3></div><div id="records"></div><nav id="paging" aria-label="結果分頁"></nav></div>
+     <section id="inspector" aria-label="條目快覽"></section>
+    </div>
+   </section>
+  </div>
+  <div id="atlas-subpage" tabindex="-1" hidden></div>
+ </main>
+ <div id="live" class="sr" role="status"></div>
+ <dialog id="image-dialog" aria-labelledby="image-dialog-title"><header><h2 id="image-dialog-title"></h2><button type="button" id="close-image" aria-label="關閉圖片"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header><div id="image-dialog-body"></div></dialog>
+ <footer class="frame footer">
+  <span>LifeStorm 2 樂園資料庫 · 舊版資料，非現行遊戲實測</span>
+  <div><a href="#/coverage">收錄進度與來源</a><a href="LifeStorm2-遊戲資料手冊.md" download>資料手冊</a></div>
+ </footer>
+ <noscript><p class="frame">請啟用 JavaScript 使用圖鑑搜尋，或者下載 <a href="LifeStorm2-遊戲資料手冊.md">遊戲資料手冊</a>。</p></noscript>
+</body>
+</html>

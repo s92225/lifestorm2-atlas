@@ -1,0 +1,415 @@
+'use strict';
+(() => {
+const atlasHome=document.getElementById('atlas-home');
+const db=window.LS2, lookup=new Map(db.records.map(r=>[r.id,r])), main=document.getElementById('atlas-subpage')??document.getElementById('content');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=name=>`<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const visuals=window.LS2Visuals;
+const handbook=window.LS2Handbook, quickItem=handbook.item;
+const pages={home:['首頁',null],maps:['互動地圖','map'],places:['地點','place'],quests:['任務','quest'],items:['物品與裝備','item'],monsters:['怪物','monster'],systems:['系統與技能','system'],coverage:['收錄進度',null]};
+const kindPage=kind=>Object.keys(pages).find(p=>pages[p][1]===kind);
+const count=kind=>db.records.filter(r=>r.kind===kind).length;
+const href=(page,params={})=>'#/'+page+(Object.keys(params).length?'?'+new URLSearchParams(params):'');
+const sourceLink=id=>`<a href="${e(db.sources[id].url)}" target="_blank" rel="noopener noreferrer">${e(db.sources[id].name)} ${icon('external')}</a>`;
+const status=r=>`<span class="status" data-status="${e(r.status)}">${e(db.statuses[r.status])}</span>`;
+const depth=r=>r.depth==='basic'?'基本欄位已收錄':'已整理內容';
+const xy=p=>p?`東 ${p[0]} · 南 ${p[1]}`:'未收錄';
+const groupNames={place:'相關地點',map:'相關地圖',quest:'相關任務',item:'相關物品',monster:'相關怪物',system:'相關系統'};
+const normalized=s=>String(s??'').normalize('NFKC').toLowerCase().replaceAll('葛莉尼亞','葛利尼亞').replace(/[\s\p{P}\p{S}]+/gu,'');
+const searchIndex=db.records.map(r=>({r,title:normalized(r.title),aliases:(r.aliases??[]).map(normalized),body:normalized([r.title,...r.aliases??[],r.tag,r.area,db.regions[r.region],r.summary,r.mapId,...(r.facts??[]).flat(),...r.steps??[],r.equipment?.family,r.equipment?.tier,r.equipment?.stats].filter(Boolean).join(' ')),coords:[r.xy,r.entrance,r.exit,...(r.variants??[]).map(v=>v.xy)].filter(Boolean)}));
+let route,atlas=null,atlasGroup='',world=null,activePath='',currentURL=location.hash,ignoreScroll=false;
+const templeTraces=new Map((window.LS2TempleRoutes?.floors??[]).map(r=>[r.id,r]));
+const templeRoutes=(window.LS2TempleMaps??[]).map(r=>{
+ const trace=templeTraces.get(r.id);
+ const positioned=trace&&trace.sourceSha256===r.archive.sha256&&trace.readerSha256===r.terrain.sha256&&trace.datSha256===r.evidence.sourceDatSha256;
+ return {...r,key:'temple-b'+r.floor,label:'B'+r.floor,mapName:'地下神殿 B'+r.floor,
+  guidance:'隆特尼亞往賽雷特。下列出入口係文字攻略座標，未作遊戲內實測。',
+  enter:r.floor===1?'由隆特尼亞一側進入':'從 B'+(r.floor-1)+' 落樓',
+  leave:r.floor===1?'攻略記載往 B2（座標有出入）':r.floor===10?'前往賽雷特':'往 B'+(r.floor+1),
+  walking:[],portals:[],source:r.archive.url,originalPage:r.source,
+  terrainWalking:positioned?trace.walking:[],
+  nextLabel:r.floor===10?'已到最後一層':'切去 B'+(r.floor+1)};
+});
+const archive=window.LS2DungeonArchive;
+const griffin=window.LS2GriffinMaps;
+const govan=window.LS2GovanMap;
+const griffinKey=floor=>'archive-underwater-'+floor;
+const griffinFloors=(griffin?.floors??[]).map(({floor,map,inbound,outbound})=>{
+ const m=griffin.maps[map],level='B'+floor,shared=m.shared.length>1?m.shared.map(n=>'B'+n).join('／')+' 共用':'B3 專用';
+ const next=outbound.forward?'B'+outbound.forward:null;
+ return {floor,key:griffinKey(floor),label:level+' · '+m.name,mapName:level+' '+m.name,id:m.id,
+  archive:{...m.archive,start:inbound.archive,end:outbound.archive,caption:'原圖 '+map+' · '+shared},
+  terrain:{...m.terrain,start:inbound.terrain,end:outbound.terrain,caption:m.id+'.dat · '+shared},
+  shared:m.shared.length>1,source:m.archive.url,marks:'markers',entry:inbound.xy,exit:outbound.xy,
+  markLabel:'只標出入口・冇步行線',
+  enter:floor===1?'由老人地下道進入':'由 B'+(floor-1)+' 到達 · 原圖 '+inbound.mark,
+  leave:next?'去 '+next+' · 原圖 '+outbound.mark:'出口往地面',
+  guidance:next?'撳出口可睇 '+next+'。入口標記只定位，唔當成可逆行。':'舊攻略記呢度返回地面；地面確實落點未核對，所以只標本層出口。',
+  nextKey:next?griffinKey(outbound.forward):null,nextLabel:next?'切去 '+next:'已到最後一層',
+  walking:[],portals:[]};
+});
+const archiveMarks={route:'原圖有畫線',markers:'原圖有標記',plan:'樓層底圖'};
+const archiveGroups=(archive?.groups??[]).map(g=>{
+ if(g.key==='underwater'&&griffinFloors.length)
+  return {...g,floorViewer:true,note:'五層用三張原圖。按樓層切換或撳已核對嘅出口；唔提供推算步行線。',maps:griffinFloors};
+ const m=g.maps[0];
+ if(g.key==='govan'&&govan?.evidence.archiveSha256===m.sha256){
+  return {...g,pairedPassage:true,note:'Reader 底圖只顯示已對位路段；完整原有紅線可喺「攻略原圖」睇返。',
+   maps:[{...m,id:govan.id,label:'山脈通道',mapName:g.name,archive:{...m,caption:'舊攻略原圖'},
+    terrain:{...govan.terrain,caption:govan.id+'.dat'},terrainWalking:govan.walking,landmarks:govan.landmarks,
+    guidance:'撳地標可以定位。原圖箭嘴朝向門一側，唔代表已核對傳送去向。',source:m.url,walking:[],portals:[]}]};
+ }
+ return {...g,maps:g.maps.map(m=>({...m,mapName:m.label,markLabel:archiveMarks[m.marks],guidance:m.marks==='route'?'圖上色線由舊攻略保留；覆蓋範圍只限呢張圖，唔係遊戲內導航。':m.marks==='markers'?'保留舊圖上嘅點位同標記；唔將標記連成步行線。':'保留地形；原圖冇可採用嘅連續走線。',source:m.url,walking:[],portals:[]}))};
+});
+const archiveByKey=new Map(archiveGroups.flatMap(g=>g.maps.map(m=>[m.key,g])));
+const routeFamily=key=>archiveByKey.has(key)?'archive-'+archiveByKey.get(key).key:templeRoutes.some(r=>r.key===key)?'temple':window.atlasRoutes.some(r=>r.key===key)?'legacy':'';
+const scrollPositions=new Map();history.scrollRestoration='manual';
+const nav=document.getElementById('site-nav');
+const navLink=(key,name)=>`<a href="#/${key}" data-page="${key}">${icon(({home:'book',maps:'map',places:'pin',quests:'flag',items:'sword',monsters:'target',systems:'book',coverage:'grid'})[key])}<span>${name}</span></a>`;
+if(!atlasHome)nav.innerHTML=`<div class="section-tabs">${navLink('home','攻略圖鑑')}${navLink('maps','地圖')}</div><div class="nav-directory"><button type="button" id="menu-toggle" aria-expanded="false" aria-controls="site-directory">${icon('grid')}分類</button><div class="directory-links" id="site-directory" hidden>${Object.entries(pages).slice(2).map(([key,[name]])=>navLink(key,name)).join('')}</div></div>`;
+function readRoute(){
+ let raw=location.hash.slice(1);
+ if(atlasHome&&!raw.startsWith('/'))return {page:'home',params:new URLSearchParams()};
+ if(raw.includes('=')&&!raw.startsWith('/')){
+  const p=new URLSearchParams(raw),id=p.get('entry');raw=lookup.has(id)?'/entry/'+id:p.get('q')?'/search?q='+encodeURIComponent(p.get('q')):'/'+(kindPage(p.get('kind'))||'home');
+  history.replaceState(null,'','#'+raw);
+ }
+ const [path,q='']=raw.replace(/^\//,'').split('?'),parts=path.split('/');return {page:parts[0]||'home',id:parts[1],params:new URLSearchParams(q)};
+}
+function head(title,description,action=''){return `<header class="page-head"><div><h1 tabindex="-1">${e(title)}</h1><p>${e(description)}</p></div>${action}</header>`;}
+function crumb(parts){return `<nav class="breadcrumb" aria-label="所在位置"><a href="#/home">首頁</a>${parts.map(([name,url])=>`<span aria-hidden="true">/</span>${url?`<a href="${url}">${e(name)}</a>`:`<span aria-current="page">${e(name)}</span>`}`).join('')}</nav>`;}
+function gaps(kind){return `<details class="reference-disclosure list-coverage"><summary>收錄範圍與待補資料</summary><div class="reference-body"><p>${e(db.gaps[kind])}</p><a href="#/coverage">查看收錄進度 →</a></div></details>`;}
+let homeGuideOpen=false;
+function home(){
+ const examples=[quickItem.id,handbook.entrance.id,'scale'].map(id=>lookup.get(id).title);
+ const plates=[quickItem.id,'wood-staff','life-gem'].map(id=>lookup.get(id)).filter(r=>r.art);
+ main.innerHTML=`<div class="catalogue-home">
+ <section class="catalogue-cover" aria-labelledby="catalogue-title">
+  <div class="catalogue-intro">
+   <h1 id="catalogue-title" tabindex="-1">原版攻略圖鑑</h1>
+   <p>查裝備數值、任務攻略同舊地名。</p>
+   <div id="catalogue-search-slot"></div>
+   <div class="catalogue-examples" aria-label="搜尋例子"><span>試搜</span>${examples.map(name=>`<button type="button" data-example="${e(name)}">${e(name)}</button>`).join('')}</div>
+  </div>
+  <figure class="catalogue-plate"><div class="plate-illustrations">${plates.map(r=>`<div class="plate-art" data-plate="${e(r.id)}"><img src="${e(r.art.src)}" width="${r.art.width}" height="${r.art.height}" alt="${e(r.title)}"></div>`).join('')}</div><figcaption>原站物品配圖</figcaption></figure>
+ </section>
+ <div class="catalogue-paths">
+  <a class="catalogue-browse" href="#/items">${icon('sword')}瀏覽物品圖鑑 ${icon('arrow')}</a>
+  <details class="hub-guide" ${homeGuideOpen?'open':''}>
+   <summary>${icon('flag')}<span>第一次玩？睇新手攻略</span>${icon('arrow')}</summary>
+   <ol>${[['quest-dojo','通過冒險道場'],['quest-cross','前往拉蘭城'],['quest-adventurer','升為冒險者']].map(([id,title])=>`<li><a href="#/entry/${id}">${title}${icon('arrow')}</a></li>`).join('')}</ol>
+  </details>
+ </div></div>`;
+ main.querySelector('#catalogue-search-slot').append(globalSearch);
+ main.querySelectorAll('[data-example]').forEach(b=>b.addEventListener('click',()=>{query.value=b.dataset.example;if(document.activeElement===query)searchPreview();else query.focus();}));
+ const guide=main.querySelector('.hub-guide');guide.addEventListener('toggle',()=>{if(guide.isConnected)homeGuideOpen=guide.open;});
+}
+function filterRecords(kind,params){
+ const q=params.get('q')??'',n=normalized(q),coord=q.normalize('NFKC').trim().match(/^(?:東\s*)?\(?\s*(\d{1,4})(?:\s*[,，、/·-]\s*|\s+|\s*南\s*)(?:南\s*)?(\d{1,4})\s*\)?$/u);
+ let view=searchIndex.filter(({r})=>(!kind||r.kind===kind)&&(!params.get('region')||r.region===params.get('region'))&&(!params.get('tag')||(r.equipment?.family??r.tag??'其他')===params.get('tag'))&&(!params.get('tier')||r.equipment?.tier===params.get('tier'))&&(!params.get('depth')||r.depth===params.get('depth')));
+ if(coord)return view.filter(o=>o.coords.some(p=>p[0]===+coord[1]&&p[1]===+coord[2])).map(o=>o.r);
+ if(n){const score=o=>o.title===n?100:o.aliases.includes(n)?90:o.title.includes(n)?80:o.aliases.some(a=>a.includes(n))?70:o.r.mapId&&String(o.r.mapId)===n?60:o.body.includes(n)?20:0;view=view.map(o=>({...o,score:score(o)})).filter(o=>o.score).sort((a,b)=>b.score-a.score);}
+ return view.map(o=>o.r);
+}
+function select(name,label,values){return `<label>${label}<select name="${name}" data-filter><option value="">全部${label}</option>${values.map(([v,l])=>`<option value="${e(v)}" ${route.params.get(name)===v?'selected':''}>${e(l)}</option>`).join('')}</select></label>`;}
+function itemCard(r){
+ const stats=visuals.stats(r),tier=r.equipment?.tier;
+ return `<a class="record-row item-card" href="#/entry/${r.id}"><div class="item-card-top"><span>${e(r.equipment?.family??r.tag??'道具')}</span>${tier?`<span class="tier" data-tier="${tier}"><i></i>${tier}</span>`:''}</div><div class="item-art">${visuals.thumbnail(r,'gallery')}${!r.art?`<span class="no-original" title="暫無對應原圖">${icon('image')}<span class="sr">暫無對應原圖</span></span>`:''}</div><div class="record-name"><strong>${e(r.title)}</strong></div><div class="card-stats">${stats||`<span class="subtle">${e(r.equipment?.stats??(r.tag==='魔石'?'魔法素材':'任務相關'))}</span>`}</div><div class="item-card-foot">${r.equipment?`<span class="price" aria-label="原表價格 ${e(r.equipment.price??'未記錄')}">${icon('coin')}${e(r.equipment.price??'未記價')}</span>`:`<span class="item-role">${icon(visuals.categoryIcon(r))}${e(r.tag??'道具')}</span>`}${icon('arrow')}</div></a>`;
+}
+function quickItems(){
+ const choices=[['','全部','grid'],['任務道具','任務','flag'],...Object.entries(visuals.weaponIcons).map(([family,i])=>[family,family,i]),['魔石','魔石','gem']];
+ return `<nav class="item-families" aria-label="按物品圖示分類">${choices.map(([tag,label,i])=>{
+   const samples={'弓':'彈弓','劍':'長劍','槍':'竹槍','斧':'釘槌','杖':'木杖','爪':'手套'};
+   const example=db.records.find(r=>r.art&&r.equipment?.family===tag&&r.title===samples[tag])??db.records.find(r=>r.art&&r.equipment?.family===tag);
+   const next={...Object.fromEntries(route.params)};delete next.p;
+   if(tag)next.tag=tag;else delete next.tag;
+   if(tag&&!visuals.weaponIcons[tag])delete next.tier;
+   return `<a href="${href('items',next)}" ${((route.params.get('tag')??'')===tag)?'aria-current="true"':''} aria-label="${e(tag||'全部物品')}">${example?`<img src="${e(example.art.src)}" width="35" height="34" alt="">`:icon(i)}<span>${e(label)}</span></a>`;
+ }).join('')}</nav>`;
+}
+function listPage(page){
+ const kind=pages[page]?.[1],isSearch=page==='search',title=isSearch?'全站搜尋':pages[page][0],p=route.params,filtered=filterRecords(kind,p),size=16,total=filtered.length;
+ const gallery=kind==='item'&&p.get('view')!=='list';
+ // Original-picture entries first only in the unqueried item catalogue, never in search ranking.
+ if(kind==='item'&&!p.get('q'))filtered.sort((a,b)=>Number(!!b.art)-Number(!!a.art));
+ const current=Math.max(1,Math.min(Math.ceil(total/size)||1,Number(p.get('p'))||1)),shown=filtered.slice((current-1)*size,current*size);
+ const tags=[...new Set(db.records.filter(r=>!kind||r.kind===kind).map(r=>r.equipment?.family??r.tag??'其他'))];
+ const modes=kind==='item'?`<div class="view-modes" aria-label="顯示方式"><button type="button" data-view="gallery" aria-label="圖鑑模式" title="圖鑑模式" aria-pressed="${gallery}">${icon('grid')}</button><button type="button" data-view="list" aria-label="列表模式" title="列表模式" aria-pressed="${!gallery}">${icon('list')}</button></div>`:'';
+ main.innerHTML=crumb([[title]])+head(title,isSearch?'搜尋名稱、別名、地圖編號或 XY 座標。':({places:'城鎮、入口與座標。',quests:'流程、前置條件與相關物品。',items:'原版配圖與舊版數值；撳入條目查看詳情。',monsters:'出沒地點與已知掉落。',systems:'角色、操作與遊戲規則。'}[page]),modes)+
+ (kind==='item'?quickItems():'')+
+ `<form class="filters" id="list-filter" role="search"><label class="query-label">${isSearch?'搜尋全站':'搜尋此分類'}<div class="filter-search"><input name="q" type="search" value="${e(p.get('q')??'')}" placeholder="名稱或座標…" autocomplete="off"><button type="submit" aria-label="搜尋此列表">${icon('search')}</button></div></label>`+
+ `<button type="button" class="filter-toggle" aria-label="展開或收合篩選" title="篩選" aria-expanded="false">${icon('filter')}${['region','tag','tier','depth'].filter(k=>p.get(k)).length||''}</button>`+select('region','區域',Object.entries(db.regions))+(kind==='item'?select('tag','類型',tags.map(t=>[t,t]))+select('tier','色階',['白色','黃色','紫色','藍色'].map(t=>[t,t])):'')+select('depth','收錄程度',[['curated','已整理內容'],['basic','基本欄位']])+`<a class="reset" href="#/${page}" aria-label="清除篩選" title="清除篩選">${icon('close')}<span class="sr">清除篩選</span></a></form>`+
+ `<div class="list-summary"><p role="status">${total} 筆結果${total?` · ${(current-1)*size+1}–${Math.min(current*size,total)}`:''}</p><span>${kind==='item'?`原版配圖 · 缺圖以分類圖示表示`:'點選條目查看詳情'}</span></div>`+
+ (total?(gallery?`<div class="item-gallery">${shown.map(itemCard).join('')}</div>`:`<div class="record-list">${shown.map(r=>`<a class="record-row" href="#/entry/${r.id}"><div class="record-identity">${visuals.thumbnail(r)}<div class="record-name"><strong>${e(r.title)}</strong><small>${e(isSearch?db.types[r.kind].label+' · ':'')}${e(r.tag??r.area??db.types[r.kind].label)} · ${e(db.regions[r.region])}</small></div></div><p class="row-description">${e(r.equipment?.stats??r.summary)}</p><span class="row-fact">${r.xy?`${icon('pin')}${e(xy(r.xy))}`:r.equipment?`${icon('coin')}${e(r.equipment.price??'未記價')}`:r.mapId?r.mapId+'.dat':e(depth(r))}</span><span class="row-state">${status(r)}</span><span class="row-action" aria-hidden="true">${icon('arrow')}</span></a>`).join('')}</div>`):`<div class="empty"><h2>搵唔到符合條件的資料</h2><p>試下別名或移除篩選。未收錄不代表遊戲內不存在。</p><a class="secondary" href="#/${page}">清除搜尋與篩選</a></div>`)+
+ (total>size?`<nav class="pagination" aria-label="列表分頁">${current>1?`<a class="secondary" href="${pageHref(page,{p:current-1})}" aria-label="上一頁" title="上一頁"><span class="back-arrow">${icon('arrow')}</span></a>`:'<span></span>'}<span>${current} / ${Math.ceil(total/size)}</span>${current*size<total?`<a class="secondary" href="${pageHref(page,{p:current+1})}" aria-label="下一頁" title="下一頁">${icon('arrow')}</a>`:'<span></span>'}</nav>`:'')+(kind?gaps(kind):'');
+ main.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{location.hash=pageHref(page,{view:button.dataset.view});}));
+ const form=document.getElementById('list-filter'),submit=event=>{event?.preventDefault();const params=Object.fromEntries([...new FormData(form)].filter(([,v])=>v));if(p.get('view'))params.view=p.get('view');location.hash=href(page,params);};
+ form.addEventListener('submit',submit);form.querySelectorAll('[data-filter]').forEach(el=>el.addEventListener('change',()=>submit()));
+ form.querySelector('.filter-toggle').addEventListener('click',event=>{const expanded=form.classList.toggle('expanded');event.currentTarget.setAttribute('aria-expanded',expanded);});
+}
+function pageHref(page,changes){return href(page,{...Object.fromEntries(route.params),...changes});}
+const vendorHref=()=>href('maps',{region:quickItem.vendorRegion,focus:quickItem.vendorId});
+function relationLink(id){const r=lookup.get(id);return r?`<a class="relation-link" href="#/entry/${r.id}">${visuals.thumbnail(r)}<span class="relation-copy"><span class="relation-type">${e(({item:'物品',system:'系統'})[r.kind]??db.types[r.kind].label)}</span><strong>${e(r.title)}</strong></span>${icon('arrow')}</a>`:'';}
+function entryReferences(r){
+ const seen=new Set(),sources=r.sources.filter(id=>{const url=db.sources[id].url;if(seen.has(url))return false;seen.add(url);return true;});
+ return `<details class="reference-disclosure evidence"><summary>資料來源與版本備註</summary><div class="reference-body"><p>${status(r)}${depth(r)} · ${r.depth==='basic'?'目前只有基本欄位，不代表攻略或取得方式已齊。':'保留舊資料記錄；「已對照」不等於現行遊戲實測。'}</p>${r.equipment?'<p>武器色階按原表保留；部分原表將紫色階也寫作「冒險者」，未擅自改名。</p>':''}${r.art?'<p>配圖取自原網站，部分物品外觀共用；未作遊戲內逐件驗證。公開重刊授權待確認，目前只供本機預覽。</p>':''}<ul>${sources.map(id=>`<li>${sourceLink(id)}</li>`).join('')}</ul>${r.art?`<a href="${e(r.art.page)}" target="_blank" rel="noopener noreferrer">配圖來源 ${icon('external')}</a>`:''}</div></details>`;
+}
+function swordEntry(r, fields, groups, incoming){
+ const relations=groups.map(([name,ids])=>`<section class="relation-group"><h3>${e(name)}</h3>${ids.map(relationLink).join('')}</section>`).join('')+(incoming.length?`<section class="relation-group incoming"><h3>哪些條目提到這裡</h3>${incoming.map(o=>relationLink(o.id)).join('')}</section>`:'');
+ const drawer=(title,body,cls='')=>`<details class="reference-disclosure catalogue-drawer ${cls}"><summary>${title}</summary><div class="reference-body">${body}</div></details>`;
+ main.innerHTML=crumb([['物品與裝備','#/items'],[r.title]])+`<div class="catalogue-entry">
+  <article class="detail-main catalogue-item-leaf">
+   ${visuals.feature(r)}
+   <div class="catalogue-item-summary"><h1 tabindex="-1">${e(r.title)}</h1><p class="catalogue-item-family">${e(r.tag)} · ${e(db.regions[r.region])}</p>
+   <dl class="catalogue-item-values"><div><dt>攻擊</dt><dd>${e(quickItem.attack)}</dd></div><div><dt>舊記售價</dt><dd>${e(quickItem.price)}</dd></div></dl>
+   <p>${e(quickItem.vendorNote)}</p>
+   <a class="quick-target" href="${vendorHref()}">${icon('pin')}地圖定位：${e(quickItem.vendorName)} ${icon('arrow')}</a></div>
+  </article>
+  ${r.note?`<p class="important-note">${e(r.note)}</p>`:''}
+  ${fields.length?drawer('原表欄位',`<dl class="facts">${fields.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>`,'original-fields'):''}
+  ${relations?drawer('相關條目',relations,'related-panel'):''}
+  ${entryReferences(r)}
+ </div>`;
+ document.title=r.title+'｜樂園資料庫';
+}
+function detail(id){
+ const r=lookup.get(id);if(!r){notFound();return;}const category=kindPage(r.kind),fields=[];
+ if(r.mapId)fields.push(['地圖編號',r.mapId+'.dat']);
+ if(r.xy||r.kind==='place')fields.push(['主座標',xy(r.xy)]);
+ if(r.kind==='map')fields.push(['入口座標',xy(r.entrance)],['出口座標',r.exit?xy(r.exit):'觸發格待核對']);
+ for(const v of r.variants??[])fields.push(['其他來源讀數',xy(v.xy)+' · '+db.sources[v.source].name]);
+ if(r.equipment){const q=r.equipment;fields.push(['武器類型',q.family],['原表裝備色階',q.tier+' · '+q.tierOriginal],['原表價格',q.price??'未記錄'],['原表能力',q.stats??'未記錄']);}
+ fields.push(...r.facts??[]);
+ if(r.id===quickItem.id){
+  const compare=value=>String(value??'').replace(/[\s,]/g,'');
+  const samePrice=compare(r.equipment?.price)===compare(quickItem.price);
+  const sameAttack=compare(r.equipment?.stats)===compare(quickItem.attack);
+  for(let i=fields.length-1;i>=0;i--)if((samePrice&&['原表價格','舊記價格'].includes(fields[i][0])&&compare(fields[i][1])===compare(quickItem.price))||(sameAttack&&['原表能力','攻擊'].includes(fields[i][0])&&compare(fields[i][1])===compare(quickItem.attack)))fields.splice(i,1);
+ }
+ const groups=db.relations[r.id]??Object.keys(db.types).map(k=>[groupNames[k],(r.related??[]).filter(id=>lookup.get(id)?.kind===k)]).filter(([,ids])=>ids.length);
+ const known=new Set(groups.flatMap(([,ids])=>ids)),incoming=db.records.filter(o=>o.id!==r.id&&!known.has(o.id)&&(o.related??[]).includes(r.id));
+ if(r.id===quickItem.id){swordEntry(r,fields,groups,incoming);return;}
+ main.innerHTML=crumb([[pages[category][0],'#/'+category],[r.title]])+
+ `<div class="detail-title"><div><p class="type-label">${icon(db.types[r.kind].icon)}${e(db.types[r.kind].label)} · ${e(db.regions[r.region])}</p><h1 tabindex="-1">${e(r.title)}</h1>${r.aliases?.length?`<p class="aliases">別名：${e(r.aliases.join('、'))}</p>`:''}</div>${['partial','conflict'].includes(r.status)?status(r):''}</div>`+
+ `<div class="detail-layout"><article class="detail-main"><div class="visual-overview ${visuals.context(r)?.kind??'no-art'}">${visuals.feature(r)}<div><p class="detail-intro">${e(r.summary)}</p>${r.equipment?`<div class="detail-stats">${visuals.stats(r,5)}</div>`:''}</div></div>${r.map?`<a class="primary map-cta" href="#/maps/${r.map}">${icon('map')}在本站地圖查看路線 ${icon('arrow')}</a>`:''}`+
+ (window.LS2World.byId.has(r.id)&&visuals.context(r)?.kind!=='ground'?`<a class="secondary world-record-cta" href="#/maps/place-${r.id}">${icon('map')}查看地面局部圖 ${icon('arrow')}</a>`:'')+
+ (r.steps?.length?`<section class="detail-section"><h2>任務流程</h2><ol class="quest-steps">${r.steps.map(s=>`<li>${e(s)}</li>`).join('')}</ol></section>`:'')+
+ (fields.length?`<section class="detail-section"><h2>基本資料</h2><dl class="facts">${fields.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl></section>`:'')+
+ (r.note?`<p class="important-note">${e(r.note)}</p>`:'')+
+ `</article>`+
+ `<aside class="related-panel" aria-labelledby="related-title"><h2 id="related-title">與這個條目的關係</h2>${groups.map(([name,ids])=>`<section class="relation-group"><h3>${e(name)}</h3>${ids.map(relationLink).join('')}</section>`).join('')||'<p class="empty-small">尚未整理關聯，並不代表沒有相關內容。</p>'}${incoming.length?`<section class="relation-group incoming"><h3>哪些條目提到這裡</h3>${incoming.map(o=>relationLink(o.id)).join('')}</section>`:''}</aside></div>`+entryReferences(r);
+ document.title=r.title+'｜樂園資料庫';
+}
+function dungeonOrigin(){const r=window.LS2World.byId.get(route.params.get('place'));return r&&r.region===route.params.get('from')?r:null;}
+function worldBack(){if(routeFamily(route.id)==='temple')return '#/maps/routes';const r=dungeonOrigin();return r?'#/maps?region='+r.region+'&focus='+r.id+(r.id===handbook.entrance.id?'&view=last':''):archiveByKey.has(route.id)?'#/maps/archive':'#/maps';}
+function dungeonHref(key){const r=routeFamily(key)==='temple'?null:dungeonOrigin();return '#/maps/'+key+(r?'?from='+r.region+'&place='+r.id:'');}
+function worldPage(placeId){
+ const w=window.LS2World,r=placeId&&w.byId.get(placeId),region=r?.region??route.params.get('region')??'londinia';
+ if((placeId&&!r)||!w.data.regions[region]){notFound();return;}
+ main.innerHTML=crumb(r?[['世界地圖','#/maps'],[db.regions[region],'#/maps?region='+region],[r.title]]:[['互動地圖']])+head(r?r.title:'互動地圖',r?'地面局部圖；室內地圖另行配對。':archive?'查看村落、迷宮入口、路線同舊攻略圖。':'查看村落、迷宮入口與紅線路線。',r?`<a class="secondary" href="#/maps?region=${region}&focus=${r.id}">${icon('map')}返回大地圖</a>`:'')+'<div id="world-root"></div>';
+ world=w.mount(main.querySelector('#world-root'),{region,placeId:r?.id,focus:route.params.get('focus'),keepView:route.params.get('view')==='last'});
+ document.title=(r?r.title+'地圖':db.regions[region]+'大地圖')+'｜樂園資料庫';
+}
+function archiveDirectory(){
+ const total=archive.groups.reduce((sum,g)=>sum+g.maps.length,0);
+ const aliases={lake:'湖洞 湖之洞窟',limestone:'鍾乳洞 鐘乳石洞',farumirazi:'法魯拉夏洞窟',ice:'冰之角 冰角',govan:'哥旺山脈',akka:'阿卡神殿',ideira:'伊特拉洞窟 伊迪拉洞窟',gate:'探求之門'};
+ main.innerHTML=crumb([['世界地圖','#/maps'],['舊攻略圖']])+head('舊攻略圖',`${archiveGroups.length} 組 · ${total} 張原圖。按圖上證據分開有畫線、只有標記同樓層底圖。`,`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+
+ `<section class="dungeon-directory" aria-label="舊攻略圖目錄">
+ <div class="dungeon-filter"><label for="dungeon-q">搵洞穴或樓層<input id="dungeon-q" type="search" placeholder="例：湖的洞窟、B3、法魯拉夏" autocomplete="off"></label>
+ <label for="dungeon-mark">圖檔種類<select id="dungeon-mark"><option value="">全部圖檔</option>${Object.entries(archiveMarks).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label></div>
+ <details class="dungeon-gaps"><summary>邊啲洞穴仲欠圖？ <span id="dungeon-gap-count"></span></summary><ul id="dungeon-missing"></ul></details>
+ <div id="dungeon-results"></div><p class="sr" role="status" id="dungeon-live"></p>
+ </section>`;
+ const input=main.querySelector('#dungeon-q'),kind=main.querySelector('#dungeon-mark'),rows=main.querySelector('#dungeon-results');
+ const gaps=main.querySelector('.dungeon-gaps'), missing=main.querySelector('#dungeon-missing'),count=main.querySelector('#dungeon-gap-count'), announcer=main.querySelector('#dungeon-live');
+ function draw(){
+  const terms=input.value.trim().split(/\s+/u).map(normalized).filter(Boolean),k=kind.value;
+  const matches=archiveGroups.map(g=>{
+   const name=normalized(g.name+' '+(aliases[g.key]??''));
+   const maps=g.maps.filter(m=>(!k||m.marks===k)&&terms.every(q=>name.includes(q)||normalized(m.label).includes(q)));
+   return maps.length?{g,maps}:null;
+  }).filter(Boolean);
+  rows.innerHTML=matches.length?`<ul class="dungeon-list">${matches.map(({g,maps},i)=>{
+    const m=maps[0],art=m.archive??m,tag=maps.some(x=>x.marks==='route')?'route':maps.some(x=>x.marks==='markers')?'markers':'plan';
+    const size=g.pairedPassage?'Reader · '+m.terrainWalking.length+' 段紅線':maps.length===1?m.label:g.floorViewer?(maps.length===g.maps.length?'5 層 · 3 張原圖':maps.length+' 層'):maps.length+' 張原圖';
+    return `<li><a href="#/maps/${m.key}"><img src="${e(art.src)}" alt="" width="${art.width}" height="${art.height}" ${i>=8?'loading="lazy"':''}><span class="dungeon-row-name"><strong>${e(g.name)}</strong><small>${e(size)}</small></span><span class="dungeon-mark" data-mark="${tag}">${archiveMarks[tag]}</span>${icon('chevron')}</a></li>`;
+  }).join('')}</ul>`:'<p class="dungeon-empty">冇符合條件嘅原圖；試吓地名、別名，或者清除篩選。</p>';
+  const absent=archive.missing.filter(m=>terms.every(q=>normalized(m.name+' '+m.note).includes(q)));
+  missing.innerHTML=absent.map(m=>`<li><strong>${e(m.name)}</strong><p>${e(m.note)}</p>${m.sources.map((u,i)=>`<a href="${e(u)}" target="_blank" rel="noopener noreferrer">來源 ${i+1} ${icon('external')}</a>`).join('')}</li>`).join('');
+  gaps.hidden=absent.length===0;count.textContent=absent.length+' 項';
+  if(terms.length&&absent.length&&matches.length===0)gaps.open=true;
+  announcer.textContent=matches.length+' 組原圖，'+absent.length+' 項缺圖記錄';
+ }
+ input.addEventListener('input',draw);kind.addEventListener('change',draw);draw();
+}
+function maps(){
+ if(route.id==='timecastle'&&window.mountLS2TimeCastle){
+  main.innerHTML=crumb([['世界地圖','#/maps'],['時空城']])+head('時空城','對照遊戲天空圖同燈色，查舊攻略記載嘅入口同傳送去向。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+`<div id="timecastle"></div>`;
+  window.mountLS2TimeCastle(main.querySelector('#timecastle'),route.params,params=>{
+   currentURL='#/maps/timecastle?'+params;
+   history.replaceState(history.state,'',currentURL);
+  });
+  document.title='時空城轉場圖｜樂園資料庫';return;
+ }
+ if(route.id==='archive'&&archive){archiveDirectory();return;}
+ const gallery=archiveByKey.get(route.id);
+ if(gallery){
+  const selected=gallery.maps.find(m=>m.key===route.id);
+  main.innerHTML=crumb([['世界地圖','#/maps'],['舊攻略圖','#/maps/archive'],[gallery.name+' · '+selected.label]])+
+   head(gallery.name,gallery.note,`<a class="secondary" href="${worldBack()}">${icon('map')}${dungeonOrigin()?'返回大地圖':'返回舊圖目錄'}</a>`)+
+   `<div class="atlas-view">${window.atlasTemplate}</div><section class="map-context" id="map-context"></section>`;
+  atlasGroup=routeFamily(route.id);
+  atlas=window.mountLS2Atlas(main.querySelector('.atlas-view'),route.id,key=>{location.hash=dungeonHref(key);},{records:gallery.maps,gallery});
+  mapContext(route.id);return;
+ }
+ const id=route.id,family=routeFamily(id),isTemple=family==='temple',pool=isTemple?templeRoutes:window.atlasRoutes,selected=pool.find(r=>r.key===id);
+ if(!id||id.startsWith('place-')){worldPage(id?.slice(6));return;}
+ if(id!=='routes'&&!selected){notFound();return;}
+ if(id==='routes'){main.innerHTML=crumb([['世界地圖','#/maps'],['迷宮樓層']])+head('迷宮樓層','直接選樓層，或返回大地圖由入口進入。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+
+ `<div class="maps-grid">${window.atlasRoutes.map((r,i)=>`<a href="#/maps/${r.key}" class="map-preview"><div class="map-thumbnail">${visuals.routeSVG(r)}</div><div class="map-preview-text"><span class="type-label">${i<5?'地下迷宮':'跨島通道'} · ${r.id}.dat</span><h2>${e(r.mapName)} ${icon('arrow')}</h2><div class="preview-coords"><span>${icon('pin')}${e(xy(r.entry))}</span>${icon('arrow')}<span>${r.exit?e(xy(r.exit)):'出口待核'}</span></div></div></a>`).join('')}</div>`+
+ (templeRoutes.length?`<section class="coverage-section temple-directory" aria-labelledby="temple-routes"><h2 id="temple-routes">地下神殿 · ${templeRoutes.length} 層</h2>
+ <p>隆特尼亞往賽雷特。Reader 底圖只顯示已對位嘅紅線路段，未確認嘅地方留白；原有黃線可喺攻略原圖睇返。</p>
+ <div class="temple-grid">${templeRoutes.map(r=>`<a href="#/maps/${r.key}" class="map-preview"><img src="${e(r.archive.src)}" width="${r.archive.width}" height="${r.archive.height}" alt="" loading="lazy"><span><strong>${e(r.label)}</strong><small>${r.id}.dat</small>${icon('arrow')}</span></a>`).join('')}</div></section>`:'')+
+ (atlasHome?`<section class="coverage-section" aria-labelledby="more-routes"><h2 id="more-routes">仲有邊啲路線可以補？</h2>
+ <p>${archive?'另一批舊攻略圖已可縮放及拖移；冇新描線或 DAT 配準。':'其餘舊圖未配入互動路線，唔會當成已驗證走法。'}</p>
+ ${archive?`<a class="secondary" href="#/maps/archive">${icon('image')}瀏覽舊攻略圖 · ${archive.groups.reduce((sum,g)=>sum+g.maps.length,0)} 張 ${icon('arrow')}</a>`:''}
+ <a class="secondary" href="LifeStorm2-詳細路線候選.md" download>下載詳細路線候選同來源 ${icon('arrow')}</a></section>`:'')+gaps('map');return;}
+ const origin=isTemple?null:dungeonOrigin(),dojoRoute=origin?.id===handbook.entrance.id;
+ main.innerHTML=crumb([['世界地圖','#/maps'],...(isTemple?[['迷宮樓層','#/maps/routes']]:origin?[[db.regions[origin.region],worldBack()]]:[]),[selected.mapName]])+head(isTemple?'地下神殿':dojoRoute?'地下迷宮路線':'互動地圖',isTemple?'Reader 底圖嘅紅線只顯示已對位路段；切去「攻略原圖」可睇返原有黃線。':dojoRoute?'沿紅線到出口，撳出口可到下一段。':'跟紅線去出口；按樓層切換、拖移地圖或用 + / − 縮放。',`<a class="secondary" href="${worldBack()}">${icon('map')}${isTemple?'返回樓層列表':'返回大地圖'}</a>`)+(window.LS2World.entrances[origin?.id]?.note?`<p class="world-route-notice">${e(window.LS2World.entrances[origin.id].note)}</p>`:'')+`<div class="atlas-view" ${dojoRoute?'data-dojo-route':''}>${window.atlasTemplate}</div><section class="map-context" id="map-context"></section>`;
+ atlasGroup=family;
+ atlas=window.mountLS2Atlas(main.querySelector('.atlas-view'),id,key=>{location.hash=dungeonHref(key);},{records:pool,archival:isTemple});mapContext(id);
+}
+function mapContext(key){
+ const temple=templeRoutes.find(r=>r.key===key), pane=document.getElementById('map-context');
+ const gallery=archiveByKey.get(key);
+ if(gallery){
+  const m=gallery.maps.find(r=>r.key===key),origin=dungeonOrigin();
+  if(gallery.pairedPassage){
+   pane.innerHTML=`<div class="section-head"><h2>出入口資料同來源</h2><a href="#/maps/archive">全部舊攻略圖 →</a></div>
+    <p>舊攻略記南口東 1273、南 670；北口東 1376、南 568／569（兩個來源各有記錄）。呢啲係大地圖座標，未核對入場落點，唔設傳送跳轉。</p>
+    <p><a href="${e(m.page)}" target="_blank" rel="noopener noreferrer">遊戲碼頭原圖 ${icon('external')}</a> ·
+    <a href="${e(govan.coordinateSource)}" target="_blank" rel="noopener noreferrer">風之樂園座標 ${icon('external')}</a> ·
+    <a href="${e(govan.worldSource)}" target="_blank" rel="noopener noreferrer">精靈聯盟座標 ${icon('external')}</a> ·
+    <a href="LifeStorm2-葛樊山脈路線查核.md" download>Reader 配對記錄 ${icon('arrow')}</a></p>`;
+   main.querySelector('.breadcrumb [aria-current]').textContent=gallery.name;
+   document.title=gallery.name+'｜樂園資料庫';return;
+  }
+  if(gallery.floorViewer){
+   pane.innerHTML=`<div class="section-head"><h2>前置同出處</h2><a href="#/maps/archive">全部舊攻略圖 →</a></div>
+    <p>持有${e(griffin.precondition)}，由葛利尼亞老人地下道（${e(xy(griffin.worldEntrance))}）進入。呢度係鬥鷲任務嘅五層地下道，唔係初島渡海隧道。</p>
+    <p><a href="${e(griffin.originalPage)}" target="_blank" rel="noopener noreferrer">原版樓層圖 ${icon('external')}</a> ·
+    <a href="${e(griffin.guide)}" target="_blank" rel="noopener noreferrer">舊攻略出入口座標 ${icon('external')}</a> ·
+    <a href="LifeStorm2-鬥鷲門地圖查核.md" download>Reader 配對記錄 ${icon('arrow')}</a></p>`;
+   main.querySelector('.breadcrumb [aria-current]').textContent='鬥鷲門 · '+m.label;
+   document.title='鬥鷲門 · '+m.label+'｜樂園資料庫';return;
+  }
+  pane.innerHTML=`<div class="section-head"><h2>原圖同攻略出處</h2><a href="#/maps/archive">全部舊攻略圖 →</a></div>
+   <p><a href="${e(m.page)}" target="_blank" rel="noopener noreferrer">查看呢一張圖嘅來源頁 ${icon('external')}</a>${gallery.source!==m.page?` · <a href="${e(gallery.source)}" target="_blank" rel="noopener noreferrer">舊站同組目錄 ${icon('external')}</a>`:''}
+   ${origin?` · <a href="#/maps/place-${e(origin.id)}">查看入口一帶地面圖 ${icon('arrow')}</a>`:''}
+   ${gallery.key==='lake'?` · <a href="LifeStorm2-Reader配對查核.md" download>B2／B4 備份配對記錄 ${icon('arrow')}</a>`:''}</p>`;
+  main.querySelector('.breadcrumb [aria-current]').textContent=gallery.name+' · '+m.label;
+  document.title=gallery.name+' · '+m.label+'｜樂園資料庫';return;
+ }
+ if(temple){
+  pane.innerHTML=`<div class="section-head"><h2>前置同路線出處</h2><a href="#/maps/routes">全部地圖 →</a></div><p>由隆特尼亞魔法陣（東 99、南 205）進入，需勇者階級。原圖亦對應賽雷特第 ${11-temple.floor} 層；今版只按隆特尼亞往賽雷特方向顯示，唔代表可以原路返。</p>
+  <p><a href="${e(temple.originalPage)}" target="_blank" rel="noopener noreferrer">原版十層圖 ${icon('external')}</a> ·
+  <a href="${e(temple.guide)}" target="_blank" rel="noopener noreferrer">文字攻略出入口 ${icon('external')}</a> ·
+  <a href="LifeStorm2-地下神殿紅線查核.md" download>紅線對位記錄 ${icon('arrow')}</a></p>`;
+  const bc=main.querySelector('.breadcrumb [aria-current]');if(bc)bc.textContent=temple.mapName;
+  document.title=temple.mapName+'｜樂園資料庫';return;
+ }
+ const r=db.records.find(r=>r.kind==='map'&&r.map===key);if(!r)return;
+ pane.innerHTML=`<div class="section-head"><h2>這段路線的相關資料</h2><a href="#/entry/${r.id}">查看地圖詳情 →</a></div><div class="map-relations">${(r.related??[]).map(relationLink).join('')}</div>`+
+ (templeRoutes.length?`<p><a href="#/maps/routes">睇其他地圖：地下神殿十層 ${icon('arrow')}</a></p>`:'');
+ const bc=main.querySelector('.breadcrumb [aria-current]');if(bc)bc.textContent=r.title;document.title=r.title+'｜樂園資料庫';
+}
+function coverage(){
+ main.innerHTML=crumb([['收錄進度']])+head('收錄進度與資料來源','條目數不等於完整度。以下分開列出基本欄位、已整理內容，以及仍未完成的部分。')+
+ `<p class="important-note">本次整理日期：${db.updated}。這是資料整理日期，並非遊戲版本更新日期；目前不宣稱全站完成百分比。</p><section class="coverage-section"><h2>目前收錄範圍</h2><div class="coverage-grid">${Object.keys(db.types).map(k=>{const n=count(k),b=db.records.filter(r=>r.kind===k&&r.depth==='basic').length;return `<article class="coverage-card"><div class="section-head"><h3>${db.types[k].label}</h3><span>${n} 筆</span></div><p>已整理內容 ${n-b} 筆 · 基本欄位 ${b} 筆</p><p>${e(db.gaps[k])}</p><a href="#/${kindPage(k)}">查閱此分類 →</a></article>`;}).join('')}</div></section>`+
+ (atlasHome?`<section class="coverage-section"><h2>舊站與論壇巡查</h2><p>完整分頁清單、資料差異同待核線索獨立保存。網址可讀，唔等於入面每項舊資料已確認。</p><ul class="gap-list"><li><a href="#type=gem&amp;entry=life-gem">開啟魔石圖鑑</a></li><li><a href="LifeStorm2-魔石資料.md" download>下載魔石資料 Markdown</a></li><li><a href="#type=recipe">開啟魔法配方</a> · <a href="LifeStorm2-魔法合成配方.md" download>下載配方 Markdown</a></li><li><a href="LifeStorm2-詳細路線候選.md" download>下載詳細路線候選</a></li><li><a href="LifeStorm2-舊站巡查.md" download>下載舊站巡查筆記</a></li><li><a href="research/legacy-source-index-2026-11-16.json" download>下載來源網址與狀態索引（JSON）</a></li></ul></section>`:'')+
+ `<section class="coverage-section"><h2>本次逐表整理</h2><p class="subtle">每一行數目只以該張來源表為範圍。跨表重複與別名會合併，因此不直接相加成全站總數。</p><div class="coverage-tables">${db.coverage.map(r=>`<article><h3>${sourceLink(r.id)}</h3><p><strong>來源表 ${r.rows} 行 → ${r.ids.length} 個對應條目</strong></p><p>已整理：${e(r.fields)}</p><p class="subtle">待補：${e(r.gap)}</p>${r.unlocated?.length?`<p class="subtle">沒有主座標，暫不建立落點：${e(r.unlocated.map(x=>x.title).join('、'))}。</p>`:''}</article>`).join('')}</div></section>`+
+ `<section class="coverage-section"><h2>圖片收錄</h2><p>${db.records.filter(r=>r.art).length} 筆條目已配對原站圖片，共 ${window.LS2Media.uniqueImages} 個原圖檔；來源部分外觀共用，沒有原圖的項目以分類 icon 表示。圖片尚未作遊戲內逐件驗證，公開重刊授權待確認。</p><p>未找到配圖：${e(window.LS2Media.missing.map(m=>m.title).join('、'))}。任務道具與怪物等尚未找到可確認的原圖，沒有使用別件物品或 AI 想像圖代替。</p></section><section class="coverage-section"><h2>地圖尚欠的部分</h2><ul class="gap-list"><li><strong>冒險道場室內</strong>：入口已對照，但室內地圖編號和房間仍未確認。</li><li><strong>B1 東側</strong>：四段舊紅線可查看，實際出口觸發格仍待核。</li><li><strong>海底隧道</strong>：備份中段有缺格；路線來自舊圖，不能當成已驗證的可行走網格。</li><li><strong>其餘大陸迷宮與世界地圖</strong>：座標不代表已製成互動地圖，仍需配對資料、入口與版本。</li></ul></section>`+
+ `<section class="coverage-section"><h2>全部資料來源</h2><div class="source-list">${Object.entries(db.sources).map(([id,s])=>`<div>${sourceLink(id)}<p>${e(s.note)}</p></div>`).join('')}</div><p class="subtle">保留來源連結與舊版差異。原網站圖片、文字及遊戲資產的公開重刊授權仍待處理；此版只作本機預覽。</p></section>`;
+}
+function notFound(){main.innerHTML=head('搵唔到這個頁面','連結可能已更改，或條目仍未收錄。')+'<a class="primary" href="#/home">返回首頁</a>';}
+function render(){
+ route=readRoute();const mapUpdate=activePath==='maps-detail'&&route.page==='maps'&&route.id&&atlasGroup&&atlasGroup===routeFamily(route.id)&&main.querySelector('.page-head a')?.getAttribute('href')===worldBack();
+ if(mapUpdate){atlas.go(route.id);mapContext(route.id);return;}
+ atlas?.destroy();atlas=null;atlasGroup='';world?.destroy();world=null;
+ let selected=route.page;if(route.page==='entry')selected=kindPage(lookup.get(route.id)?.kind);
+ const section=selected==='maps'?'maps':atlasHome&&selected==='quests'?'quests':'home';
+ for(const a of nav.querySelectorAll('a[data-page]')){
+  const key=a.dataset.page;
+  if(key===(atlasHome?section:selected))a.setAttribute('aria-current','page');
+  else if(!Object.hasOwn(pages,selected)&&key===section)a.setAttribute('aria-current','true');
+  else a.removeAttribute('aria-current');
+  a.toggleAttribute('data-section-active',key===section);
+ }
+ if(atlasHome){
+  const catalogue=window.LS2AtlasCatalogue?.isRoute(location.hash)??route.page==='home';
+  atlasHome.hidden=!catalogue;main.hidden=catalogue;
+  if(catalogue){
+   main.replaceChildren();
+   activePath='home';
+   const label=atlasHome.querySelector('h1').textContent;
+   document.title=label+'｜樂園資料庫';
+   document.getElementById('live').textContent=label;
+   return;
+  }
+ }
+ document.body.classList.toggle('on-catalogue-home',route.page==='home');
+ if(route.page!=='home'&&headerSearch&&!headerSearch.contains(globalSearch))headerSearch.append(globalSearch);
+ document.title=(pages[route.page]?.[0]??'查閱資料')+'｜樂園資料庫';
+ if(route.page==='home')home();else if(route.page==='entry')detail(route.id);else if(route.page==='maps')maps();else if(route.page==='coverage')coverage();else if(route.page==='search'||pages[route.page])listPage(route.page);else notFound();
+ activePath=atlas?'maps-detail':route.page;document.getElementById('live').textContent=main.querySelector('h1')?.textContent??'';
+}
+const headerSearch=document.getElementById('header-search-slot'), globalSearch=document.getElementById('global-search'), query=document.getElementById('global-q'), quickPanel=document.getElementById('quick-search'), quickStatus=document.getElementById('quick-search-status');
+function hideQuick(){if(quickPanel){quickPanel.hidden=true;quickStatus.textContent='';}}
+function searchPreview(){
+ const q=query.value.trim().slice(0,160);
+ if(!q){hideQuick();return;}
+ const results=filterRecords(null,new URLSearchParams({q}));
+ // A complete item quick look takes priority over noisier part-name matches.
+ const lead=results[0];
+ const full=href('search',{q});
+ const rows=(lead?.id===quickItem.id?results.slice(1,3):results.slice(0,4)).map(r=>`<a class="quick-row" href="#/entry/${r.id}">${visuals.thumbnail(r)}<span><strong>${e(r.title)}</strong><small>${e(db.types[r.kind].label)}${r.xy?' · '+e(xy(r.xy)):r.equipment?.stats?' · '+e(r.equipment.stats):r.mapId?' · '+r.mapId+'.dat':''}</small></span>${icon('arrow')}</a>`).join('');
+ quickPanel.innerHTML=(lead?.id===quickItem.id?`<div class="quick-feature"><a class="quick-item" href="#/entry/${e(lead.id)}" aria-label="查看${e(lead.title)}完整條目">${visuals.thumbnail(lead)}<span><strong>${e(lead.title)}</strong><span class="quick-values"><b>${e(quickItem.attack)}</b><span>${e(quickItem.price)}</span></span></span>${icon('arrow')}</a><p>${e(quickItem.vendorNote)}</p><a class="quick-target" href="${vendorHref()}">${icon('pin')}地圖定位：${e(quickItem.vendorName)}</a></div>`:'')+rows+(lead?`<a class="quick-all" href="${full}">查看全部結果 <span>${results.length} 項 ${icon('arrow')}</span></a>`:'<p class="quick-empty">搵唔到；試下別名、地圖編號或座標。</p>');
+ quickPanel.hidden=false;
+ quickStatus.textContent=lead?.id===quickItem.id?`${lead.title}，${quickItem.attack}，${quickItem.price}。${quickItem.vendorNote}`:lead?`${results.length} 項結果`:'沒有符合條件的資料';
+}
+if(globalSearch){
+ globalSearch.addEventListener('submit',event=>{event.preventDefault();const q=query.value.trim().slice(0,160);hideQuick();location.hash=href('search',q?{q}:{});});
+ query.addEventListener('input',event=>{if(!event.isComposing)searchPreview();});
+ query.addEventListener('compositionend',searchPreview);
+ query.addEventListener('focus',searchPreview);
+ query.addEventListener('click',()=>{if(quickPanel.hidden)searchPreview();});
+ globalSearch.addEventListener('focusout',event=>{if(event.relatedTarget&&!globalSearch.contains(event.relatedTarget))hideQuick();});
+ document.addEventListener('pointerdown',event=>{if(!globalSearch.contains(event.target))hideQuick();});
+ globalSearch.addEventListener('keydown',event=>{
+ if(event.isComposing)return;
+ if(event.key==='Escape'&&!quickPanel.hidden){event.preventDefault();event.stopPropagation();query.focus();hideQuick();return;}
+ if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+ if(quickPanel.hidden&&event.target===query)searchPreview();
+ if(quickPanel.hidden)return;
+ const links=[...quickPanel.querySelectorAll('a')];if(!links.length)return;
+ const current=links.indexOf(event.target),index=event.key==='ArrowDown'?Math.min(current+1,links.length-1):current-1;
+ event.preventDefault();(links[index]??query).focus();
+ });
+}
+document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();const target=atlasHome&&!atlasHome.hidden?atlasHome.querySelector('h1'):main;target.focus();target.scrollIntoView({block:'start'});});
+const menu=document.getElementById('menu-toggle'), directory=document.getElementById('site-directory');
+function toggleDirectory(expanded){if(menu&&directory){menu.setAttribute('aria-expanded',String(expanded));directory.hidden=!expanded;}}
+menu?.addEventListener('click',()=>toggleDirectory(directory.hidden));
+document.addEventListener('pointerdown',event=>{if(directory&&!directory.hidden&&!event.target.closest('.nav-directory'))toggleDirectory(false);});
+document.addEventListener('keydown',event=>{if(query&&((event.key==='/'&&!event.target.matches('input,textarea,select'))||((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'))){event.preventDefault();query.focus();}if(event.key==='Escape'&&directory&&!directory.hidden){toggleDirectory(false);if(nav.contains(event.target))menu.focus();}});
+window.addEventListener('scroll',()=>{if(!ignoreScroll)scrollPositions.set(currentURL,window.scrollY);},{passive:true});
+window.addEventListener('hashchange',()=>{
+ const old=activePath;hideQuick();render();currentURL=location.hash;toggleDirectory(false);
+ if((old==='maps-detail'&&activePath==='maps-detail')||(atlasHome&&old==='home'&&activePath==='home'))return;
+ ignoreScroll=true;window.scrollTo(0,scrollPositions.get(currentURL)??0);
+ const restored=old==='maps-detail'&&activePath==='maps'&&main.querySelector('.world-inspector:not([hidden]) h2');
+ const heading=atlasHome&&activePath==='home'?atlasHome.querySelector('h1'):main.querySelector('h1');
+ (restored||heading)?.focus({preventScroll:true});requestAnimationFrame(()=>{ignoreScroll=false;});
+});
+render();
+})();
