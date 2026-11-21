@@ -1,4 +1,10 @@
 /* The guide's cover can be expressive; records and route geometry stay literal. */
+.skill-directory-link:not([hidden]){display:flex;align-items:center;gap:.8rem;padding:.85rem 1rem;margin:0 0 1rem;border:1px solid var(--folio-line);background:#fff;border-radius:.45rem;color:var(--folio-ink);text-decoration:none}
+.skill-directory-link:hover,.skill-directory-link:focus-visible{border-color:var(--folio-rust)}
+.skill-directory-link small{display:block;margin-top:.18rem}.skill-directory-link svg:last-child{margin-inline-start:auto}
+.skill-directory-link[hidden]{display:none}.skill-sheet .entry-body>p{line-height:1.7}
+.skill-sheet h3{margin:1.2rem 0 .25rem}.skill-sheet .skill-mentor{display:flex;align-items:center;gap:.8rem;padding:.65rem 0;line-height:1.6}
+.skill-mentor img{width:42px;height:50px;object-fit:contain;image-rendering:pixelated}.skill-sheet .original-values dd{margin:0}
 @font-face{
  font-family:"Atlas Mincho";src:url("assets/editorial/noto-serif-tc-display.woff2") format("woff2");
  font-weight:650;font-style:normal;font-display:swap
@@ -126,3 +132,18 @@
 .quest-roster small{display:block;font-weight:400;color:var(--muted)}
 .quest-roster summary{min-height:44px}
 #atlas-subpage .status[data-status=disputed]{color:#7e381a;background:#f7ebdf}
+
+#atlas-sections{position:relative}
+#atlas-sections summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;border-radius:6px;font-size:14px}
+#atlas-sections summary::-webkit-details-marker{display:none}
+#atlas-sections[open]>summary,#atlas-sections summary:hover{background:#ebe9e7}
+#atlas-sections summary:focus-visible,#atlas-sections a:focus-visible{outline:2px solid #a83c15;outline-offset:1px}
+.section-popover{position:absolute;z-index:20;top:calc(100% + 4px);right:0;display:grid;grid-template-columns:1fr 1fr;gap:16px;width:min(318px,calc(100vw - 30px));padding:14px;background:#fffdf8;border:1px solid #d8d3c7;border-radius:8px;box-shadow:0 6px 20px #34241221}
+.section-popover strong{display:block;margin:0 6px 6px;padding-bottom:6px;border-bottom:1px solid #ddd5c8;color:#685a49;font-size:12px}
+#atlas-sections .section-popover a{justify-content:flex-start;min-height:38px;padding:6px;font-size:14px}
+.word-sheet table{width:100%;border-collapse:collapse;margin:16px 0;line-height:1.6;text-align:start}
+.word-sheet th,.word-sheet td{text-align:start;vertical-align:top;border-bottom:1px solid #ddd7cc;padding:10px 6px}
+.word-sheet thead th{font-size:12px;color:#655c51}
+.word-sheet tbody th{width:37%;font-weight:500;color:#713315}
+.word-sheet code{font:inherit;overflow-wrap:anywhere}
+@media(max-width:550px){#atlas-sections summary{padding-inline:6px;font-size:13px}}

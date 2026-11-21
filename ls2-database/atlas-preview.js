@@ -2,11 +2,16 @@
 (() => {
  const { LS2: db, LS2Media: media, LS2Handbook: handbook, LS2WorldData: world, LS2Recipes: recipes, LS2EquipmentFilters: ef } = window;
  const entries = new Map(db.records.map(r => [r.id, r]));
+ const sections=document.getElementById('atlas-sections');
+ document.addEventListener('click',e=>{if(sections.open&&(!sections.contains(e.target)||e.target.closest('a')))sections.open=false;});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sections.open){sections.open=false;sections.querySelector('summary').focus();}});
+ window.addEventListener('hashchange',()=>{sections.open=false;});
  const types = {all:'搜尋圖鑑', item:'裝備與道具', gem:'魔石', recipe:'魔法配方', quest:'任務攻略', place:'地點', map:'路線', monster:'怪物', system:'遊戲系統'};
  const slugs = {item:'equipment',gem:'magic-stones',recipe:'spells',quest:'quests',place:'places',map:'routes',monster:'monsters',system:'systems'};
  const bySlug=new Map(Object.entries(slugs).map(([type,slug])=>[slug,type]));
  const icons = {item:'sword',gem:'gem',recipe:'wand',quest:'flag',place:'pin',map:'map',monster:'target',system:'book'};
- const categoryOf = r => r.stone?'gem':r.recipe?'recipe':r.kind;
+ types.skill='角色技能';slugs.skill='skills';bySlug.set('skills','skill');icons.skill='book';
+ const categoryOf = r => r.skill?'skill':r.stone?'gem':r.recipe?'recipe':r.kind;
  const glyphFor=r=>r.tag==='任務道具'?'flag':icons[categoryOf(r)];
  const palette = {'白色':'white','黃色':'gold','紫色':'purple','藍色':'blue'};
  const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -34,7 +39,7 @@
   body:normalize([r.title,...(r.aliases??[]),r.tag,r.summary,db.regions[r.region],r.area,r.mapId,r.equipment?.stats,...(r.facts??[]).flat(),...(r.mentors??[]).flat(),...(r.steps??[])].join(' ')),
   points:[r.xy,r.entrance,r.exit,...(r.stone?.coordinates??[]),...(r.variants??[]).map(o=>o.xy)].filter(Boolean)
  }));
- const pageSize = () => state.type==='gem'?15:12;
+ const pageSize = () => state.type==='skill'?19:state.type==='gem'?15:12;
  const catalogueSlug=hash=>hash.startsWith('#/catalogue/')?hash.slice(12).split('?')[0]:'';
  const catalogueRoute = hash => hash===''||hash==='#/home'||hash.startsWith('#/home?')||/^#(?:type|entry|q|page|stone)=/.test(hash)||catalogueSlug(hash)==='search'||bySlug.has(catalogueSlug(hash));
  function browseHref({type='all',q='',stone=null,page=1,entry=null,filter=null}={}){
@@ -66,13 +71,14 @@
   const xy=raw.match(/^\s*\(?\s*(\d{1,4})\s*[,，、/ ]\s*(\d{1,4})\s*\)?$/u);
   const stone=mode.type==='recipe'?mode.stone?.toUpperCase():null;
   const finish=list=>mode.type==='item'?ef.order(list,mode.filter.sort):list;
-  const pool=index.filter(o=>(mode.type==='all'||categoryOf(o.r)===mode.type)&&(!stone||o.r.recipe?.stones.includes(stone))&&(mode.type!=='item'||ef.allows(o.r,mode.filter)));
+  const pool=index.filter(o=>(mode.type==='all'||categoryOf(o.r)===mode.type||(mode.type==='system'&&o.r.id==='clairvoyance'))&&(!stone||o.r.recipe?.stones.includes(stone))&&(mode.type!=='item'||ef.allows(o.r,mode.filter)));
   if(xy)return finish(pool.filter(o=>o.points.some(pair=>pair[0]===+xy[1]&&pair[1]===+xy[2])).map(o=>o.r));
   if(!keyword)return finish(pool.map(o=>o.r));
   const score=o=>o.title===keyword?100:o.aliases.includes(keyword)?96:o.title.startsWith(keyword)?88:o.title.includes(keyword)?82:o.aliases.some(a=>a.includes(keyword))?74:String(o.r.mapId)===keyword?68:o.body.includes(keyword)?24:0;
   return finish(pool.map(o=>({r:o.r,score:score(o)})).filter(o=>o.score).sort((a,b)=>b.score-a.score).map(o=>o.r));
  }
  function artFor(r){
+  if(r.skill)return {kind:'sprite',src:'assets/mentor-atlas/'+r.skill.pic+'.gif'};
   const art=media.entries[r.equipment?.id??r.id];
   if(art)return {...art,kind:'sprite'};
   const place=world.places[r.id];
@@ -231,6 +237,23 @@
  }
  function inspect(r){
   if(!r){inspector.innerHTML=`<div class="inspector-idle">${icon('book')}<p>請選取條目以查看詳情</p></div>`;return;}
+  if(r.id==='word-magic'){
+   inspector.innerHTML=`<article class="entry-sheet word-sheet"><div class="entry-body"><div class="entry-category">遊戲系統 · 對話指令</div><h2 tabindex="-1">言靈魔法</h2><p>在對話欄輸入以下字句。效果適用於玩家提供的版本。</p><table><thead><tr><th scope="col">輸入</th><th scope="col">效果</th></tr></thead><tbody>${r.facts.map(([phrase,effect])=>`<tr><th scope="row"><code>${esc(phrase)}</code></th><td>${esc(effect)}</td></tr>`).join('')}</tbody></table><details><summary>備註：版本差異與來源</summary><p>${esc(r.editionNote)}</p><ul>${r.sources.map(k=>db.sources[k]).map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join('')}</ul></details></div></article>`;
+   return;
+  }
+  if(r.skill){
+   const s=r.skill, guide=browseHref({type:'skill',entry:r.id});
+   inspector.innerHTML=`<article class="entry-sheet skill-sheet"><div class="entry-body">
+    <div class="entry-category"><span>${esc(r.tag)}</span><span>最高 ${s.max} 星</span></div>
+    <h2 tabindex="-1">${esc(r.title)}</h2><p>${esc(r.summary)}</p>
+    ${s.levels?`<dl class="original-values">${s.levels.map((v,i)=>`<div><dt>${i+1} 星</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:`<p>${esc(s.description)}</p>`}
+    <h3>如何學習</h3><p>創角時可從 19 項技能中選擇 3 項。若要在二轉時學習此技能，請將下列導師留作第 19 位拜訪對象。</p>
+    <div class="skill-mentor">${picture(artFor(r),'')}<div><strong>${esc(s.name)}</strong><br>${esc(s.place)} · ${esc(s.when)}</div></div>
+    <a class="map-action" href="#/entry/quest-explorer?goal=${s.goal}&amp;station=${s.goal}">${icon('map')}查看此技能的二轉路線 ${icon('arrow')}</a>
+    ${state.type!=='skill'?`<a class="stone-map" data-catalogue-jump href="${esc(guide)}">瀏覽全部 19 項技能 →</a>`:''}
+    <details><summary>備註：技能與導師資料來源</summary><p>星級指技能等級，而非角色等級。導師位置及日夜差異詳見二轉路線。</p><ul>${r.sources.map(k=>db.sources[k]).map(v=>`<li><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(v.name)}</a></li>`).join('')}</ul></details></div></article>`;
+   return;
+  }
   if(r.recipe){inspector.innerHTML=recipeSheet(r);return;}
   const item=handbook.item,dojo=handbook.entrance, sword=r.id===item.id, atDojo=r.id===dojo.id, img=artFor(r), action=jump(r);
   const vendorGround=sword?world.places[item.vendorId]:null;
@@ -322,6 +345,7 @@
   home.classList.toggle('is-catalogue-page',!atHome);
   library.hidden=atHome;directory.hidden=!atHome;crumb.hidden=atHome;
   equipmentFilter.hidden=state.type!=='item';
+  document.getElementById('skills-door').hidden=state.type!=='system';
   crumb.querySelector('[aria-current]').textContent=label;title.textContent=label;
   document.title=label+'｜樂園資料庫';
   q.placeholder=state.view==='category'?'搜尋'+label+'…':'搜尋名稱、別名或 XY 座標…';
@@ -367,8 +391,8 @@
   const list=matches(), pages=Math.max(1,Math.ceil(list.length/batch));
   state.page=Math.min(pages,state.page);
   const shown=list.slice((state.page-1)*batch,state.page*batch);
-  const current=shown.find(r=>r.id===state.id)??(state.type==='recipe'||state.query?shown[0]:null)??null;
-  const spellView=state.type==='recipe'||Boolean(current?.recipe);
+  const current=shown.find(r=>r.id===state.id)??(state.type==='recipe'||state.type==='skill'||state.query?shown[0]:null)??null;
+  const spellView=state.type==='recipe'||state.type==='skill'||Boolean(current?.recipe);
   state.id=current?.id??null;
   if(updateURL)commit(updateURL);
   browseTitle.textContent=state.query?'搜尋結果':state.type==='recipe'?'瀏覽法術':state.view==='search'?'搜尋結果':'瀏覽條目';
@@ -378,11 +402,12 @@
   layout.classList.toggle('layout--empty',spellView&&!shown.length);
   layout.classList.toggle('layout--catalogue-list',!spellView&&!current);
   inspector.hidden=!current;
-  inspector.setAttribute('aria-label',spellView?'配方詳情':'條目快覽');
+  inspector.setAttribute('aria-label',current?.skill?'技能詳情':spellView?'配方詳情':'條目快覽');
   if(spellView && layout.firstElementChild!==inspector)layout.prepend(inspector);
   else if(!spellView && layout.lastElementChild!==inspector)layout.append(inspector);
   indexHead.hidden=!spellView||!shown.length;
-  indexTitle.querySelector('span').textContent=state.type==='recipe'?'法術索引':'搜尋結果';
+  indexTitle.querySelector('span').textContent=state.type==='skill'?'技能索引':state.type==='recipe'?'法術索引':'搜尋結果';
+  jumpIndex.title=state.type==='skill'?'選擇技能':'選擇法術';jumpIndex.setAttribute('aria-label',jumpIndex.title);
   jumpIndex.hidden=!spellView||!shown.length;
   materialFilter.hidden=!state.stone;
   materialFilter.innerHTML=state.stone?`<span>用到 ${esc(state.stone.toUpperCase())} 魔石（任何來源）</span><a class="stone-map" data-catalogue-jump href="${esc(browseHref({type:'recipe',q:state.query}))}">清除魔石篩選</a>`:'';

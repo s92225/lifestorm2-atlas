@@ -30,7 +30,7 @@ function shell(region,placeId){
  const archiveLink=dungeonArchive?`<a class="world-route-list world-archive-link" href="#/maps/archive">${icon('image')}舊攻略圖</a>`:'';
  const timeCastleLink=window.LS2TimeCastle?`<a class="world-route-list" href="#/maps/timecastle">${icon('bolt')}時空城轉場</a>`:'';
  return `<section class="world-shell ${local?'local-world':''}">
- ${!local?`<div class="world-toolbar"><nav class="world-regions" aria-label="大地圖地區">${Object.entries(data.regions).map(([key,v])=>`<a href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('')}</nav><div class="world-map-links"><a class="world-route-list" href="#/maps/routes">${icon('list')}樓層列表</a>${timeCastleLink}${archiveLink}</div></div>`:''}
+ ${!local?`<div class="world-toolbar"><nav class="world-regions" aria-label="大地圖地區">${Object.entries(data.regions).map(([key,v])=>`<a href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('')}</nav><details class="world-more"><summary>更多地圖</summary><div class="world-map-links"><a class="world-route-list" href="#/maps/routes">${icon('list')}樓層列表</a>${timeCastleLink}${archiveLink}<a class="world-route-list" href="#/entry/quest-explorer">${icon('flag')}二轉導師路線</a></div></details></div>`:''}
  <div class="world-layout"><div class="world-canvas-wrap">
   <div class="world-stage" tabindex="0" aria-label="${e(local?local.title+'地面局部圖':r.title+'大地圖')}，方向鍵平移，+ 或 - 縮放，0 還原" aria-describedby="world-help">
    <img class="world-image" alt="${e(local?local.title+'地面入口周邊，非室內圖':r.title+'備份地面圖')}" draggable="false">
@@ -48,6 +48,10 @@ function shell(region,placeId){
 function mount(root,options={}){
  const place=byId.get(options.placeId),region=place?.region??options.region??'londinia',asset=place?data.places[place.id]:data.regions[region];
  if(!asset)throw Error('Unknown world region');root.innerHTML=shell(region,place?.id);
+ const more=root.querySelector('.world-more');
+ const closeMore=ev=>{if(more?.open&&!more.contains(ev.target))more.open=false;};
+ const escapeMore=ev=>{if(ev.key==='Escape'&&more?.open){more.open=false;more.querySelector('summary').focus();}};
+ if(more){document.addEventListener('click',closeMore);document.addEventListener('keydown',escapeMore);}
  const stage=root.querySelector('.world-stage'),image=root.querySelector('.world-image'),pins=root.querySelector('.world-pins');
  const field=!place&&window.LS2WorldFieldmarks,layer=field&&['quest','transit'].includes(options.layer)?options.layer:'all';
  const fieldAll=field?field.marks.filter(m=>m.region===region&&(layer==='all'||m.layer===layer||(layer==='quest'&&m.id==='transit-ruine-0'))):[];
@@ -56,9 +60,14 @@ function mount(root,options={}){
  if(field){
   fieldHost=document.createElement('div');fieldHost.className='world-fieldmarks';fieldHost.setAttribute('aria-label','傳送及任務地圖標記');stage.append(fieldHost);
   const tools=root.querySelector('.world-toolbar');
-  tools.insertAdjacentHTML('afterend',`<nav class="wf-toolbar" aria-label="大地圖標記"><div>${[['all','map','總覽'],['transit','portal','傳送與交通'],['quest','hourglass','砂時鐘任務']].map(([id,sym,label])=>`<a href="${field.href(region,id)}" ${id===layer?'aria-current="page"':''}>${icon(sym)}${label}</a>`).join('')}</div><a class="wf-start" href="${field.href('grenia','quest','sand-clock-start')}">${icon('flag')}定位砂時鐘起點 ${icon('arrow')}</a></nav>`);
   const example=region==='londinia'?'transit-hut-1':'transit-ruine-0';
-  root.querySelector('.wf-start').insertAdjacentHTML('beforebegin',`<a class="wf-find-warp" href="${field.href(region,'transit',example)}">${icon('warp-pin')}定位傳送針</a>`);
+  const topics=[['all','map','總覽',field.href(region,'all')],['transit','warp-pin','傳送與交通',field.href(region,'transit',example)],['quest','hourglass','砂時鐘任務',field.href('grenia','quest','sand-clock-start')]];
+  tools.insertAdjacentHTML('afterend',`<nav class="wf-toolbar" aria-label="地圖主題"><div>${topics.map(([id,sym,label,href])=>`<a class="${id==='quest'?'wf-start':id==='transit'?'wf-find-warp':''}" href="${href}" ${id===layer?'aria-current="page"':''}>${icon(sym)}${label}</a>`).join('')}</div></nav>`);
+  if(layer==='quest'){
+   const directory=root.querySelector('.world-directory');
+   directory.insertAdjacentHTML('afterbegin',`<div class="quest-layer-key"><strong>${region==='grenia'?'任務起點 · 拉蘭王宮':'初始之島 · 拜訪導師'}</strong><label><input type="checkbox" class="wf-all-marks" ${region==='londinia'?'checked':''}>顯示本區全部標記</label></div>`);
+   directory.querySelector('input').addEventListener('change',()=>redraw());
+  }
   root.querySelector('.wf-find-warp').addEventListener('click',ev=>{
    if(ev.currentTarget.hash!==location.hash||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
    ev.preventDefault();const input=root.querySelector('#world-q');input.value='';input.dispatchEvent(new Event('input'));
@@ -141,7 +150,8 @@ function mount(root,options={}){
   }
   // Keep keyboard focus after a resize; pointer updates do not steal focus.
   if(active)pins.querySelector(`[data-world-id="${CSS.escape(active)}"]`)?.focus({preventScroll:true});
-  if(field)field.paint(fieldHost,fieldRows,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups);
+  const visibleMarks=layer==='quest'&&!q&&!root.querySelector('.wf-all-marks').checked?fieldRows.filter(m=>m.id==='sand-clock-start'||m.id===fieldSelected):fieldRows;
+  if(field)field.paint(fieldHost,visibleMarks,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups);
   save();
  }
  function requestDraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redraw();});}
@@ -247,7 +257,7 @@ function mount(root,options={}){
  if(fieldSelected){const m=fieldAll.find(m=>m.id===fieldSelected),[x,y]=project(asset,m.xy),t=transform();if(x*t.scale+t.tx<18||x*t.scale+t.tx>width-18||y*t.scale+t.ty<18||y*t.scale+t.ty>height-18){cx=x;cy=y;redraw();}}
  if(!fieldSelected&&focus&&!place&&byId.get(focus)?.region===region&&(!prior||(options.focus&&!options.keepView&&canPreview(focus))))locate(byId.get(focus),false);
  drawPreview();
- return {destroy(){save();dead=true;observer.disconnect();cancelAnimationFrame(raf);pointers.clear();window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);},reset,project:xy=>project(asset,xy)};
+ return {destroy(){save();dead=true;observer.disconnect();cancelAnimationFrame(raf);pointers.clear();document.removeEventListener('click',closeMore);document.removeEventListener('keydown',escapeMore);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);},reset,project:xy=>project(asset,xy)};
 }
 window.LS2World={mount,data,records,byId,entrances,type,title,link,localLink,project};
 })();

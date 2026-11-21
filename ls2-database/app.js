@@ -182,7 +182,7 @@ function equipmentEntry(r, equipment, fields, groups, incoming){
 }
 function detail(id){
  const r=lookup.get(id);if(!r){notFound();return;}const category=kindPage(r.kind),fields=[];
- if(window.LS2AtlasCatalogue&&(r.stone||r.recipe)){location.replace('#/catalogue/'+(r.stone?'magic-stones':'spells')+'?entry='+encodeURIComponent(r.id));return;}
+ if(window.LS2AtlasCatalogue&&(r.stone||r.recipe||r.skill||r.id==='word-magic')){location.replace('#/catalogue/'+(r.skill?'skills':r.stone?'magic-stones':r.recipe?'spells':'systems')+'?entry='+encodeURIComponent(r.id));return;}
  if(r.mapId)fields.push(['地圖編號',r.mapId+'.dat']);
  if(r.xy||r.kind==='place')fields.push(['主座標',xy(r.xy)]);
  if(r.kind==='map')fields.push(['入口座標',xy(r.entrance)],['出口座標',r.exit?xy(r.exit):'觸發格待核對']);
@@ -215,7 +215,7 @@ function dungeonHref(key){const r=routeFamily(key)==='temple'?null:dungeonOrigin
 function worldPage(placeId){
  const w=window.LS2World,r=placeId&&w.byId.get(placeId),region=r?.region??route.params.get('region')??'londinia';
  if((placeId&&!r)||!w.data.regions[region]){notFound();return;}
- main.innerHTML=crumb(r?[['世界地圖','#/maps'],[db.regions[region],'#/maps?region='+region],[r.title]]:[['互動地圖']])+head(r?r.title:'互動地圖',r?'地面局部圖；室內地圖另行配對。':archive?'查看村落、迷宮入口、步行路線及攻略原圖。':'查看村落、迷宮入口與紅線路線。',r?`<a class="secondary" href="#/maps?region=${region}&focus=${r.id}">${icon('map')}返回大地圖</a>`:mentorShortcut())+'<div id="world-root"></div>';
+ main.innerHTML=crumb(r?[['世界地圖','#/maps'],[db.regions[region],'#/maps?region='+region],[r.title]]:[['互動地圖']])+head(r?r.title:'互動地圖',r?'地面局部圖；室內地圖另行配對。':archive?'查看村落、迷宮入口、步行路線及攻略原圖。':'查看村落、迷宮入口與紅線路線。',r?`<a class="secondary" href="#/maps?region=${region}&focus=${r.id}">${icon('map')}返回大地圖</a>`:'')+'<div id="world-root"></div>';
  world=w.mount(main.querySelector('#world-root'),{region,placeId:r?.id,focus:route.params.get('focus'),layer:route.params.get('layer'),mark:route.params.get('mark'),keepView:route.params.get('view')==='last'});
  document.title=(r?r.title+'地圖':db.regions[region]+'大地圖')+'｜樂園資料庫';
 }

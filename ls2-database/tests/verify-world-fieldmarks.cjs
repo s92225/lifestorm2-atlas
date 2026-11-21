@@ -17,8 +17,8 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    assert.equal(await $('.world-stage .warp-glyph').count(),1);assert.ok((await needle.boundingBox()).height>=30);
    await p.setViewportSize({width:560,height:930});await settle();await $('.world-stage').screenshot({path:path.join(out,'portal-on-starting-island.png')});
    await needle.click();assert.match(await inspect.innerText(),/小屋.*目的地地標/s);
-   await p.getByRole('link',{name:'定位傳送針'}).click();await settle();assert.match(p.url(),/layer=transit&mark=transit-hut-1/);
-   await p.getByRole('link',{name:'定位傳送針'}).click();assert.ok(await inspect.isVisible());
+   await p.getByRole('link',{name:'傳送與交通'}).click();await settle();assert.match(p.url(),/layer=transit&mark=transit-hut-1/);
+   await p.getByRole('link',{name:'傳送與交通'}).click();assert.ok(await inspect.isVisible());
    await p.setViewportSize({width:1280,height:900});
    await inspect.getByRole('link',{name:/地圖定位出發地/}).click();assert.match(await inspect.innerText(),/座標用途未確認/);assert.ok(await pin('transit-hut-0').isVisible());
    assert.match(await inspect.innerText(),/440.*577/);assert.match(await $('.world-regions [aria-current]').innerText(),/葛利尼亞/);
@@ -27,7 +27,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    assert.equal(transports.size,8);assert.equal(await pin('transit-maze-1').count(),0);
    await $('.wf-start').click();assert.match(await inspect.innerText(),/王宮內.*二轉神官.*標記代表拉蘭城/s);assert.match(await pin('sand-clock-start').innerText(),/砂時鐘起點/);
    await p.screenshot({path:path.join(out,'world-clock-start.png')});
-   const teachers=new Set(),seen={};for(const [key,region] of [['grenia',main],['londinia',island]]){await region.click();await settle();seen[key]=await $('.wf-pin').evaluateAll(ns=>ns.map(n=>n.dataset.field));for(const id of seen[key].filter(k=>k.startsWith('mentor-')))teachers.add(id.split('-')[1]);}
+   assert.equal(await $('.wf-pin').count(),1);const teachers=new Set(),seen={};for(const [key,region] of [['grenia',main],['londinia',island]]){await region.click();await $('.wf-all-marks').check();await settle();seen[key]=await $('.wf-pin').evaluateAll(ns=>ns.map(n=>n.dataset.field));for(const id of seen[key].filter(k=>k.startsWith('mentor-')))teachers.add(id.split('-')[1]);}
    assert.equal(teachers.size,19);assert.ok(seen.grenia.includes('transit-ruine-0'));
    await pin('mentor-mage-island').click();await inspect.getByRole('link',{name:/傳送點的目的地/}).click();await inspect.getByRole('link',{name:/二轉接駁說明/}).click();
    assert.equal(await $('[data-geo-region=island]').getAttribute('aria-pressed'),'true');assert.equal(await $('[data-link-pin="hut:1"]').getAttribute('aria-pressed'),'true');
