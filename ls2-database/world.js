@@ -77,7 +77,7 @@ function mount(root,options={}){
   if(layer!=='all'){root.querySelector('.world-filter-label').hidden=true;root.querySelector('.world-place-list').open=true;}
   root.querySelector('.world-list-note').textContent=layer==='transit'?'圖針只標示已確認的位置。渡船與地下道屬交通路段，並非即時傳送。':layer==='quest'?'兩張地圖合計十九位導師。船上、室內或座標未確認的導師，只標示附近地標。':'有文字的圖針代表傳送點或任務地點；數字圓點表示附近有多個一般地點。';
   if(layer!=='all')root.querySelector('.world-place-list summary span').textContent=layer==='quest'?'起點、導師與傳送':'傳送與交通標記';
-  root.querySelector('#world-help').firstChild.textContent=layer==='all'?'選取圖針可查看詳情；點選數字圓點可放大。':'引線連接標籤與地點，不代表步行路線。選取圖針可查看詳情。';
+  root.querySelector('#world-help').firstChild.textContent=layer==='all'?'選取圖針可查看詳情；點選數字圓點可放大。':layer==='transit'?'虛線連接同區交通地標，並非步行路線。選取虛線或標記以突顯接駁。':'引線連接標籤與地點，不代表步行路線。選取圖針可查看詳情。';
   root.querySelector('#world-q').placeholder=layer==='quest'?'導師、技能或座標…':layer==='transit'?'傳送點、目的地或座標…':'地名、傳送、砂時鐘或座標…';
  }
  const bounds=asset.contentBounds??[0,0,asset.width,asset.height],homeX=bounds[0]+bounds[2]/2,homeY=bounds[1]+bounds[3]/2;
@@ -151,7 +151,7 @@ function mount(root,options={}){
   // Keep keyboard focus after a resize; pointer updates do not steal focus.
   if(active)pins.querySelector(`[data-world-id="${CSS.escape(active)}"]`)?.focus({preventScroll:true});
   const visibleMarks=layer==='quest'&&!q&&!root.querySelector('.wf-all-marks').checked?fieldRows.filter(m=>m.id==='sand-clock-start'||m.id===fieldSelected):fieldRows;
-  if(field)field.paint(fieldHost,visibleMarks,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups);
+  if(field)field.paint(fieldHost,visibleMarks,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups,layer);
   save();
  }
  function requestDraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redraw();});}
@@ -174,7 +174,7 @@ function mount(root,options={}){
    inspector.hidden=false;
    const route=m.route&&field.routes[m.route],other=route?.nodes[1-m.side],otherKey=other?.region==='island'?'londinia':'grenia';
    inspector.innerHTML=`<div class="inspector-heading"><div><h2 id="place-inspector-title" tabindex="-1">${e(m.name)}</h2><p>${icon(m.icon)}${e(m.tag)}</p></div><button class="inspector-close" type="button" aria-label="收起地點快覽">${icon('close')}</button></div>
-    <p class="wf-xy">東 ${m.xy[0]}　南 ${m.xy[1]}</p>${route?`<p class="wf-destination"><b>${e(route.name)}</b></p>`:''}<p>${e(m.note)}</p>
+    <p class="wf-xy">東 ${m.xy[0]}　南 ${m.xy[1]}</p>${route?`<p class="wf-destination"><b>${e(route.name)}</b></p>${layer==='transit'&&!other?.xy?'<small>落點未確認，不繪連線。</small>':layer==='transit'&&otherKey!==region?'<small>跨區接駁；請切換地圖查看另一端。</small>':''}`:''}<p>${e(m.note)}</p>
     ${other?(other.xy?`<a class="inspector-secondary" href="${field.href(otherKey,'transit','transit-'+m.route+'-'+(1-m.side))}">地圖定位${m.side?'出發地':'另一端'}：${e(other.label)} ${icon('target')}</a>`:`<p class="wf-missing">${e(other.label)}：抵達位置未確認，地圖不設標記。</p>`):''}
     ${m.shared?`<a class="inspector-secondary" href="${field.href(region,'transit',m.shared)}">${icon('portal')}查看此傳送點的目的地 ${icon('arrow')}</a>`:''}
     <a class="inspector-secondary" href="${e(m.url)}">${e(m.cta)} ${icon('arrow')}</a><details class="wf-sources"><summary>備註：標記來源</summary>${m.refs.map(k=>`<a href="${e(field.sources[k][1])}" target="_blank" rel="noopener noreferrer">${e(field.sources[k][0])}</a>`).join(' · ')}</details>`;

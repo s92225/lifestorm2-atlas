@@ -40,7 +40,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
   await $('[data-expand]').click();await p.waitForFunction(()=>!!document.fullscreenElement);await reset();assert.ok(!(await geometry()).overlay);
   for(const [width,height] of [[320,568],[640,360]]){await p.setViewportSize({width,height});await reset();const tiny=await geometry();assert.ok(!tiny.clipped&&!tiny.overlay&&!tiny.collision,'fullscreen '+width+' '+JSON.stringify(tiny));}
   await p.setViewportSize({width:1355,height:935});await reset();
-  await $('[data-mapmode="original"]').click();await $('[data-scale="fit"]').click();assert.ok(await $('.mentor-sheet').isVisible());assert.equal(await $('.mentor-hotspots button span').first().evaluate(el=>getComputedStyle(el).visibility),'hidden');await $('[data-expand]').click();
+  await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();await $('[data-scale="fit"]').click();assert.ok(await $('.mentor-sheet').isVisible());assert.equal(await $('.mentor-hotspots button span').first().evaluate(el=>getComputedStyle(el).visibility),'hidden');await $('[data-expand]').click();
   await p.addInitScript(()=>{Element.prototype.requestFullscreen=async()=>{throw new DOMException('not supported','NotAllowedError');};});
   await p.setViewportSize({width:390,height:844});await p.reload();await $('[data-expand]').click();await reset();assert.ok(await $('.mentor-lightbox').evaluate(d=>d.open));
   const g=await geometry();assert.ok(g.pins===17&&!g.clipped&&!g.collision&&!g.overlay);

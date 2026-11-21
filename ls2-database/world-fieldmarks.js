@@ -29,15 +29,34 @@
  }
  // Markers are buttons with screen-sized labels. Leaders terminate at the real
  // projected world tile; moving a label off a neighbour never moves its anchor.
- function paint(host,entries,project,width,height,selected,basePins){
+ function paint(host,entries,project,width,height,selected,basePins,layer){
   const previous=host.contains(document.activeElement)?document.activeElement.dataset.field:null;
   const points=entries.map(m=>({m,p:project(m.xy)})).filter(({p:[x,y]})=>x>=0&&x<=width&&y>=0&&y<=height).sort((a,b)=>a.p[0]-b.p[0]);
   const lines=document.createElementNS('http://www.w3.org/2000/svg','svg'),ns=lines.namespaceURI,portals=document.createElementNS(ns,'g'),fragment=document.createDocumentFragment();
   lines.setAttribute('aria-hidden','true');fragment.append(lines);
+  const traffic=layer==='transit',activeRoute=traffic&&marks.find(m=>m.id===selected)?.route;
+  const muted=m=>activeRoute&&m.route!==activeRoute;
+  // Connect landmarks on the same map, not label boxes or unverified arrival tiles.
+  if(traffic){
+   const keys=[...new Set(entries.map(m=>m.route))].sort((a,b)=>Number(a===activeRoute)-Number(b===activeRoute));
+   for(const key of keys){
+    const r=routes[key],a=r.nodes[0],b=r.nodes[1];
+    if(a.region!==b.region||!a.xy||!b.xy||[a,b].some(n=>n.kind==='disputed'))continue;
+    const [x1,y1]=project(a.xy),[x2,y2]=project(b.xy),group=document.createElementNS(ns,'g');
+    group.setAttribute('class','wf-connection'+(activeRoute===key?' is-active':activeRoute?' is-muted':''));
+    group.dataset.connection=key;
+    for(const cls of ['connection-under','connection-link','connection-hit']){
+     const line=document.createElementNS(ns,'line');for(const [k,v] of Object.entries({x1,y1,x2,y2,class:cls}))line.setAttribute(k,v);
+     if(cls==='connection-hit')line.dataset.anchorField='transit-'+key+'-0';
+     group.append(line);
+    }
+    lines.append(group);
+   }
+  }
   const badge=(p,left)=>{
    const b=document.createElement('button');b.type='button';b.className='wf-pin '+p.m.layer;b.dataset.field=p.m.id;
    b.setAttribute('aria-label',p.m.name+'，'+p.m.tag);b.setAttribute('aria-controls','place-inspector');b.setAttribute('aria-expanded',String(p.m.id===selected));
-   const warp=p.m.icon==='portal';b.classList.toggle('is-warp',warp);
+   const warp=p.m.icon==='portal';b.classList.toggle('is-warp',warp);b.classList.toggle('wf-muted',!!muted(p.m));
    b.innerHTML='<svg class="icon" aria-hidden="true"><use href="#i-'+(warp?'warp-pin':p.m.icon)+'"/></svg>';b.append(p.m.label);
    b.style.maxWidth=(width/2-10)+'px';b.style[left?'left':'right']='6px';p.button=b;fragment.append(b);
   };
@@ -57,11 +76,11 @@
     if(m.icon==='portal'){
      g.setAttribute('class','wf-warp-line');g.append(l);
      const pin=document.createElementNS(ns,'use');pin.setAttribute('href','#i-warp-pin');pin.setAttribute('class','warp-glyph');
-     for(const [k,v] of Object.entries({x:x-15,y:y-35,width:30,height:36,'data-anchor-field':m.id}))pin.setAttribute(k,v);portals.append(pin);
+     if(muted(m))pin.classList.add('wf-muted');for(const [k,v] of Object.entries({x:x-15,y:y-35,width:30,height:36,'data-anchor-field':m.id}))pin.setAttribute(k,v);portals.append(pin);
     }else{
      const hit=c.cloneNode();hit.setAttribute('r','9');hit.setAttribute('data-anchor-field',m.id);g.append(l,c,hit);
     }
-    lines.append(g);
+    if(muted(m))g.classList.add('wf-muted');lines.append(g);
    });
   });
   lines.append(portals);

@@ -251,7 +251,7 @@ def main():
                     originalStrokeEnds=p[[0,-1]].astype(int).tolist())
     payload = dict(id=mid,coordinateSource=COORDS,worldSource=WORLD_TABLE,
                    terrain=dict(src='assets/govan/'+dest.name,sha256=digest(dest),width=full.width,height=full.height),
-                   walking=segments,landmarks=landmarks,evidence=evidence)
+                   archiveWalking=[dict(points=p.astype(int).tolist())],walking=segments,landmarks=landmarks,evidence=evidence)
     (ROOT/'govan-map-data.js').write_text('window.LS2GovanMap='+json.dumps(payload,ensure_ascii=False,separators=(',',':'))+';\n',
                                          encoding='utf-8')
     if args.audit:

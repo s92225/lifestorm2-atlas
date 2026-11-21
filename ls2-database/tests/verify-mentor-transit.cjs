@@ -10,7 +10,7 @@ const tail={cleric:'flame cleric',flame:'cleric flame',sight:'chest spear dodge 
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(5000);
   await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort());
   const $=q=>p.locator(q),pick=(q,v)=>$(q).selectOption(v);
-  await p.goto(url);await $('.mentor-index summary').click();await $('[data-mapmode="route"]').click();
+  await p.goto(url);await p.locator('#mentor-goal').selectOption('bow');await $('.mentor-index summary').click();await $('[data-mapmode="route"]').click();
   await pick('#mentor-goal','ferry');await pick('#mentor-arrival','night');
   assert.deepEqual((await $('.mr-stop').evaluateAll(bs=>bs.map(b=>b.dataset.station))).slice(-3),['sword','monk','ferry']);
   for(const time of ['day','night']){

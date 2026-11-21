@@ -16,10 +16,12 @@
  <link rel="stylesheet" href="atlas-directory.css?v=726f660956">
  <link rel="stylesheet" href="atlas-reference.css?v=87fc95efd7">
  <link rel="stylesheet" href="timecastle.css?v=d9f424d2fe">
- <link rel="stylesheet" href="atlas-folio.css?v=1b4e02b49c">
- <link rel="stylesheet" href="mentor-planner.css?v=f86037e439">
+ <link rel="stylesheet" href="atlas-folio.css?v=9e12da0d59">
+ <link rel="stylesheet" href="mentor-planner.css?v=aa48fed3b9">
  <link rel="stylesheet" href="mentor-geography.css?v=e1929fb0ad">
- <link rel="stylesheet" href="world-fieldmarks.css?v=cd786c941b">
+ <link rel="stylesheet" href="world-fieldmarks.css?v=973ad39f43">
+ <link rel="stylesheet" href="feedback.css?v=07e642cbf4">
+ <script src="feedback.js?v=eebc0eaaab" defer></script>
  <script src="data.js?v=f15736c8e9" defer></script>
  <script src="catalogues.js?v=29d36cb556" defer></script>
  <script src="enrich.js?v=37cefdcd54" defer></script>
@@ -28,13 +30,13 @@
  <script src="archive-findings.js?v=9ff55c73c2" defer></script>
  <script src="magic-recipe-data.js?v=92348047bb" defer></script>
  <script src="magic-recipes.js?v=57cfb46d9d" defer></script>
- <script src="quest-research.js?v=98e15d50ce" defer></script>
+ <script src="quest-research.js?v=dd1510c9af" defer></script>
  <script src="mentor-guide.js?v=d8290fcc23" defer></script>
  <script src="character-skills.js?v=77bc74fd1e" defer></script>
  <script src="mentor-transit.js?v=fb7158ff41" defer></script>
- <script src="mentor-route-chart.js?v=fa8266870a" defer></script>
+ <script src="mentor-route-chart.js?v=71124a419c" defer></script>
  <script src="mentor-geography.js?v=c47fdb7f9a" defer></script>
- <script src="mentor-planner.js?v=ca747adce4" defer></script>
+ <script src="mentor-planner.js?v=7994d94521" defer></script>
  <script src="spell-art.js?v=230a6b6e0a" defer></script>
  <script src="equipment-filters.js?v=cb1ed73096" defer></script>
  <script src="handbook-data.js?v=a7fa17524f" defer></script>
@@ -44,18 +46,18 @@
  <script src="temple-route-data.js?v=d383aae66a" defer></script>
  <script src="dungeon-archive-data.js?v=cecba2ae6b" defer></script>
  <script src="griffin-map-data.js?v=0e0e0e9d79" defer></script>
- <script src="govan-map-data.js?v=747fbaa047" defer></script>
+ <script src="govan-map-data.js?v=335912443c" defer></script>
  <script src="timecastle-data.js?v=0b05df3839" defer></script>
  <script src="timecastle-indoor-data.js?v=003320016f" defer></script>
  <script src="timecastle.js?v=793ea685cd" defer></script>
  <script src="atlas-template.js?v=2932dc6c1f" defer></script>
- <script src="atlas.js?v=f0fd662d10" defer></script>
+ <script src="atlas.js?v=750d0a2d3b" defer></script>
  <script src="world-data.js?v=15d907ee39" defer></script>
- <script src="world-fieldmarks.js?v=15cc39ebb3" defer></script>
+ <script src="world-fieldmarks.js?v=bf6ecdd905" defer></script>
  <script src="visuals.js?v=9bfac9d415" defer></script>
- <script src="world.js?v=c0fb9e3569" defer></script>
- <script src="atlas-preview.js?v=ae8bf8a218" defer></script>
- <script src="app.js?v=ced939003f" defer></script>
+ <script src="world.js?v=724aa9b6a5" defer></script>
+ <script src="atlas-preview.js?v=4b85fc5f84" defer></script>
+ <script src="app.js?v=dbb70c0a43" defer></script>
 </head>
 <body class="atlas-edition">
  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -107,7 +109,8 @@
     <a href="#/quests" data-page="quests"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg>攻略</a>
     <details id="atlas-sections"><summary>分類 <span aria-hidden="true">⌄</span></summary><div class="section-popover">
      <div><strong>裝備與魔法</strong><a href="#/catalogue/equipment">裝備與道具</a><a href="#/catalogue/magic-stones">魔石</a><a href="#/catalogue/spells">魔法配方</a><a href="#/catalogue/systems?entry=word-magic">言靈魔法</a></div>
-     <div><strong>角色與探索</strong><a href="#/catalogue/systems">遊戲系統</a><a href="#/catalogue/skills">角色技能</a><a href="#/entry/quest-explorer">二轉導師路線</a><a href="#/maps">互動地圖</a></div>
+     <div><strong>角色與探索</strong><a href="#/catalogue/systems">遊戲系統</a><a href="#/catalogue/skills">角色技能</a><a href="#/maps">互動地圖</a></div>
+     <div class="rank-menu" data-rank-menu></div>
     </div></details>
    </nav>
    <span class="local-tag">本機預覽</span>
@@ -148,6 +151,10 @@
     <div class="library-head"><h2 id="browse-title">瀏覽圖鑑</h2><div class="library-tools"><p class="result-count" role="status"></p><details class="category-switch"><summary><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>切換分類</span></summary><nav aria-label="圖鑑分類"></nav></details><button type="button" id="jump-spell-index" hidden aria-label="選擇法術" aria-controls="spell-index" title="選擇法術"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg></button></div></div>
     <a id="skills-door" data-catalogue-jump class="map-action skill-directory-link" href="#/catalogue/skills" hidden><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span><strong>角色技能圖鑑</strong><small>19 項可學技能 · 功能、星級與二轉導師</small></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     <div id="equipment-filters" hidden></div>
+    <details id="stone-bag" hidden><summary><svg class="icon" aria-hidden="true"><use href="#i-gem"/></svg> 我持有的魔石 <small id="bag-summary">按材料篩選</small></summary>
+     <div class="bag-body"><p id="bag-help">勾選一種魔石即代表持有一顆；如有多顆，可調整數量。未勾選時顯示全部配方。</p>
+     <div id="bag-options" role="group" aria-label="魔石種類與持有數量" aria-describedby="bag-help"></div><button type="button" id="bag-clear">清除持有魔石</button></div>
+    </details>
     <div id="recipe-filter" hidden></div>
     <div class="layout">
      <div class="browse" id="spell-index"><div class="spell-index-head" hidden><h3 id="spell-index-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>法術索引</span></h3></div><div id="records"></div><nav id="paging" aria-label="結果分頁"></nav></div>

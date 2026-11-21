@@ -3,12 +3,28 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address, IPv4Network
 import argparse
+import os
 from pathlib import Path
 
 PRIVATE = tuple(IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
 
 
 class LANOnly(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        if not self._permitted():
+            return
+        if self.path != '/api/feedback' or not getattr(self.server, 'feedback_origin', None):
+            return self.send_error(404)
+        from feedback import Handler
+        return Handler.do_POST(self)
+
+    def allowed(self):
+        return self.headers.get_all('Origin') == [self.server.feedback_origin]
+
+    def reply(self, status, doc=None):
+        from feedback import Handler
+        return Handler.reply(self, status, doc)
+
     def _permitted(self):
         if self.headers.get_all('Host') != [f'{self.server.bound_host}:{self.server.server_port}']:
             self.send_error(403)
@@ -35,7 +51,8 @@ class LANOnly(SimpleHTTPRequestHandler):
         self.send_header('X-Frame-Options','DENY')
         self.send_header('X-Robots-Tag','noindex, nofollow')
         self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Cache-Control','no-cache')
+        if self.command != 'POST':
+            self.send_header('Cache-Control','no-cache')
         super().end_headers()
 
 
@@ -55,6 +72,16 @@ def main():
     with ThreadingHTTPServer((str(args.bind),args.port),handler) as server:
         server.bound_host = args.bind
         server.lan = args.network
+        origin=os.environ.get('ATLAS_FEEDBACK_ORIGIN')
+        store=os.environ.get('STATE_DIRECTORY')
+        if origin:
+            if not store or not origin.startswith('https://'):
+                p.error('Feedback requires an HTTPS origin and a private state directory.')
+            server.root=Path(store).resolve(strict=True)
+            if root == server.root or root in server.root.parents:
+                p.error('The inbox must be outside the site.')
+            server.feedback_origin=origin
+            server.defer_reports=True
         server.serve_forever()
 
 

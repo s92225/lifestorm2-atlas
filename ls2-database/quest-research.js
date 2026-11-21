@@ -110,18 +110,38 @@
   ['魔杖','德・庫歐','伊迪拉神殿 (1045,572)','日／夜'],
   ['巨大聲音','福特希摩','來往初始島的船上','日／夜']
  ];
+ // Only explicit prerequisites belong here. Related entries alone do not imply a dependency.
+ const requirements={
+  'quest-cross':'完成冒險道場，取得太鼓判','quest-mine':'完成迪克的開店許可任務','quest-letter':'完成迪克的採礦任務',
+  'quest-adventurer':'見習生；舊版記錄為 30 級以上，須交光輝魚鱗','quest-explorer':'已升為冒險者','quest-hero':'已升為探險家',
+  'quest-reaper-rescue':'完成死神任務：追跡篇','quest-reaper-finale':'完成死神任務：救國篇'
+ };
+ const outcomes={
+  'quest-cross':'可前往拉蘭（交通路線）','quest-dojo':'冒險師匠太鼓判；開放地下迷宮','quest-kelly':'2,000 或 3,000 G（舊表有差異）',
+  'quest-adventurer':'升為冒險者','quest-explorer':'升為探險家；新增第四項技能','quest-hero':'升為勇者；稱號視支線而定',
+  'quest-warp-escort':'轉移之紋章','quest-reaper-rescue':'討伐惡魔者；另有轉移飾物，名稱未確認'
+ };
+ for(const r of index.values())if(r.kind==='quest'){
+  const f=r.facts||[];
+  const reward=outcomes[r.id]||f.filter(([k])=>/酬金|獎勵|稱號|探索費|玩家舊記/.test(k)&&!k.startsWith('前置')).map(([k,v])=>k==='玩家舊記'?v:k==='舊版酬金'||k==='舊版獎勵'?v:k+'：'+v).join('；');
+  const recorded=f.filter(([k])=>/^(適用階級|前置階級|前置稱號|等級要求)$/.test(k)).map(([k,v])=>k+'：'+v).join('；');
+  const condition=[requirements[r.id],recorded].filter(Boolean).join('；');
+  r.questPreview={reward:reward||'獎勵未確認',condition:condition||'前置及等級未確認'};
+ }
  const effects={
   'quest-adventurer':[
-   ['角色等級','交出光輝魚鱗並確認升階後，角色等級降至 Lv 15。其他版本是否相同，尚未確認。','novice','dock-ranks'],
-   ['能力值','各項能力值下降，個別項目的扣減點數未確認。','novice','dock-ranks'],
+   ['角色等級','降至 30 級（玩家提供版本）；舊版攻略另記為 15 級。','novice','dock-ranks'],
+   ['能力值','舊版記錄顯示能力值下降；30 級版本的扣減方式尚未確認。','novice','dock-ranks'],
    ['技能星數','已取得的技能星數不變，無須重新累積。','dock-ranks','control']
   ],
   'quest-explorer':[
    ['技能','保留原有三項技能。第 19 站拜訪的技能師決定新增的第四項技能。','wind-ranks','kimo-ranks'],
-   ['等級與能力值','二轉是否降低等級、扣減能力值或改變原有技能星數，尚未確認。','wind-ranks','dock-ranks']
+   ['角色等級','轉職前等級減半（玩家提供版本）。奇數等級的取整方式尚未確認。'],
+   ['能力值','各項屬性的扣減幅度未確認；等級減半不等於能力值減半。','control']
   ],
   'quest-hero':[
-   ['等級與能力值','三轉是否降低等級、扣減能力值或改變技能星數，尚未確認。','dock-ranks','kimo-ranks'],
+   ['角色等級','轉職前等級減半（玩家提供版本）。奇數等級的取整方式尚未確認。'],
+   ['能力值','各項屬性的扣減幅度未確認；等級減半不等於能力值減半。','control'],
    ['稱號','黑、白兩島均可升為勇者。擊敗黑島支配者可獲「闇之繼承者」稱號；擊敗白島支配者則獲「光之繼承者」。','dock-ranks'],
    ['回村能力','升階後與國王身後的魔女交談，可學會勇者言靈，傳送至最後一次記錄位置的長老身旁。','kimo-ranks','dock-ranks']
   ]
@@ -142,8 +162,9 @@
   if(!r.rankEffects)return '';
   const link=id=>{const s=db.sources[id];return `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.name)}</a>`;};
   const first=r.id==='quest-adventurer';
-  const notes=`<details class="reference-disclosure"><summary>備註：升階數值與來源</summary><div class="reference-body">${first?`<p>${link('novice')}與${link('dock-ranks')}均記載一轉後等級降至 15 級。遊戲碼頭另指能力回到 15 級水平，不代表每項變成 15 點。</p>`:''}<p>${link('control')}將升階概括為等級、屬性減半，技能星數不變，但沒有指明轉數或版本。${first?'此處以一轉任務專篇的數值為準，不將其視為跨版本通則。':'未能據此判定本次升階的數值變化。'}</p><ul>${r.rankEffects.map(([label,,...sources])=>`<li>${escape(label)}：${sources.map(link).join(' · ')}</li>`).join('')}</ul></div></details>`;
-  return `<section class="rank-effects" aria-labelledby="rank-effects-title"><h2 id="rank-effects-title">升階後的角色變化</h2><dl>${r.rankEffects.map(([label,text])=>`<div><dt>${escape(label)}</dt><dd>${escape(text)}</dd></div>`).join('')}</dl>${notes}</section>`;
+  const notes=`<details class="reference-disclosure"><summary>備註：升階數值與來源</summary><div class="reference-body">${first?`<p>${link('novice')}與${link('dock-ranks')}均記載一轉後等級降至 15 級。遊戲碼頭另指能力回到 15 級水平，不代表每項變成 15 點。</p>`:''}<p>${link('control')}將升階概括為等級、屬性減半，技能星數不變，但沒有指明轉數或版本。${first?'玩家提供的版本為 30 級，不能將兩種記錄當作相同規則。':'玩家提供的數值僅指角色等級，未指明屬性及技能星數。'}</p><ul>${r.rankEffects.map(([label,,...sources])=>`<li>${escape(label)}： ${sources.length?sources.map(link).join(' · '):'玩家提供的版本記錄'}</li>`).join('')}</ul></div></details>`;
+  const rows=`<dl>${r.rankEffects.map(([label,text])=>`<div><dt>${escape(label)}</dt><dd>${escape(text)}</dd></div>`).join('')}</dl>${notes}`;
+  return r.mentors?`<details class="rank-effects rank-fold"><summary><b>二轉後的角色變化</b><span>玩家版本：等級減半 · 新增第四項技能</span></summary>${rows}</details>`:`<section class="rank-effects" aria-labelledby="rank-effects-title"><h2 id="rank-effects-title">升階後的角色變化</h2>${rows}</section>`;
  },roster(r,escape){
   if(!r.mentors)return '';
   const src=db.sources['kimo-ranks'];

@@ -1,6 +1,7 @@
 """Build the release from the atlas entry point; exclude development and host files."""
 from pathlib import Path
 import argparse
+import hashlib
 import re
 import zipfile
 
@@ -47,6 +48,11 @@ def main():
             rel = f.resolve().relative_to(ROOT).as_posix()
             if f == entry:
                 html = f.read_text(encoding='utf-8').replace('class="local-tag">本機預覽','class="local-tag">原版資料庫')
+                def version(m):
+                    path=m[2].split('?')[0]
+                    digest=hashlib.sha256((ATLAS/path).read_bytes()).hexdigest()[:12]
+                    return m[1]+path+'?v='+digest+'"'
+                html=re.sub(r'(<(?:link\s+rel="stylesheet"\s+href|script\s+src)=")([^"]+)"',version,html)
                 z.writestr(rel,html.encode('utf-8'))
             else:
                 z.write(f,rel)

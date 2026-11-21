@@ -42,10 +42,32 @@
  const pageSize = () => state.type==='skill'?19:state.type==='gem'?15:12;
  const catalogueSlug=hash=>hash.startsWith('#/catalogue/')?hash.slice(12).split('?')[0]:'';
  const catalogueRoute = hash => hash===''||hash==='#/home'||hash.startsWith('#/home?')||/^#(?:type|entry|q|page|stone)=/.test(hash)||catalogueSlug(hash)==='search'||bySlug.has(catalogueSlug(hash));
- function browseHref({type='all',q='',stone=null,page=1,entry=null,filter=null}={}){
+ const bagCodes=Object.keys(recipes.byStone),bagPanel=document.querySelector('#stone-bag'),bagOptions=document.querySelector('#bag-options');
+ function parseBag(raw){
+  const bag={};for(const part of (raw||'').split(',')){const [code,n]=part.split(':');if(bagCodes.includes(code)&&/^[1-9]\d?$/.test(n))bag[code]=Number(n);}return bag;
+ }
+ function packBag(bag={}){return bagCodes.filter(k=>bag[k]).map(k=>k+':'+bag[k]).join(',');}
+ function enough(gems,bag){const used={};return gems.every(g=>{const k=g.toLowerCase();used[k]=(used[k]||0)+1;return used[k]<=(bag[k]||0);});}
+ function syncBag(){
+  bagPanel.hidden=state.type!=='recipe';if(bagPanel.hidden){bagPanel.open=false;return;}
+  if(!bagOptions.childElementCount)bagOptions.innerHTML=bagCodes.map(code=>`<div class="bag-stone"><label><input type="checkbox" data-bag-check="${code}">${pictogram(artFor(entries.get(code+'-gem')),'gem','bag-icon')}<span>${code.toUpperCase()}</span></label><input type="number" min="1" max="99" step="1" inputmode="numeric" aria-label="${code.toUpperCase()} 持有數量" data-bag-qty="${code}"></div>`).join('');
+  const bag=state.bag||{},total=Object.values(bag).reduce((a,b)=>a+b,0);
+  for(const code of bagCodes){const c=bagOptions.querySelector('[data-bag-check="'+code+'"]'),n=bagOptions.querySelector('[data-bag-qty="'+code+'"]');c.checked=!!bag[code];n.disabled=!c.checked;n.value=bag[code]||1;}
+  document.querySelector('#bag-summary').textContent=total?Object.keys(bag).length+' 種 · '+total+' 顆':'按材料篩選';
+  document.querySelector('#bag-clear').disabled=!total;
+ }
+ function changeBag(bag){state={...state,bag,page:1,id:null};render('push');}
+ bagOptions.addEventListener('change',event=>{
+  const el=event.target,k=el.dataset.bagCheck||el.dataset.bagQty;if(!k)return;
+  const bag={...state.bag};if(el.dataset.bagCheck){if(el.checked)bag[k]=1;else delete bag[k];}else bag[k]=Math.max(1,Math.min(99,Math.floor(Number(el.value)||1)));
+  changeBag(bag);
+ });
+ document.querySelector('#bag-clear').addEventListener('click',()=>{changeBag({});bagOptions.querySelector('input').focus();});
+ function browseHref({type='all',q='',stone=null,bag={},page=1,entry=null,filter=null}={}){
   const p=new URLSearchParams();
   if(q)p.set('q',q);
   if(type==='recipe'&&stone)p.set('stone',stone);
+  if(type==='recipe'&&packBag(bag))p.set('bag',packBag(bag));
   if(type==='item'&&filter)for(const key of ef.keys)if(filter[key])p.set(key,filter[key]);
   if(page>1)p.set('page',page);
   if(entry)p.set('entry',entry);
@@ -58,9 +80,9 @@
   const rawType=canonical?bySlug.get(catalogueSlug(hash)):p.get('type');
   const type=Object.hasOwn(slugs,rawType)?rawType:legacy&&!query&&entries.has(id)?categoryOf(entries.get(id)):'all';
   const rawStone=(p.get('stone')??'').toLowerCase(),view=canonical||query||id||type!=='all'?(type==='all'?'search':'category'):'home';
-  return {view,query,type,stone:type==='recipe'&&Object.hasOwn(recipes.byStone,rawStone)?rawStone:null,filter:ef.read(p),page:Math.max(1,Math.floor(Number(p.get('page'))||1)),id:entries.has(id)?id:null};
+  return {view,query,type,bag:type==='recipe'?parseBag(p.get('bag')):{},stone:type==='recipe'&&Object.hasOwn(recipes.byStone,rawStone)?rawStone:null,filter:ef.read(p),page:Math.max(1,Math.floor(Number(p.get('page'))||1)),id:entries.has(id)?id:null};
  }
- const stateHref=(current=state,entry=current.id)=>current.view==='home'?'#/home':browseHref({type:current.type,q:current.query,stone:current.stone,filter:current.filter,page:current.page,entry});
+ const stateHref=(current=state,entry=current.id)=>current.view==='home'?'#/home':browseHref({type:current.type,q:current.query,stone:current.stone,bag:current.bag,filter:current.filter,page:current.page,entry});
  function commit(method){
   const hash=stateHref();
   if(hash!==location.hash)history[method+'State'](method==='replace'?history.state:null,'',hash);
@@ -71,7 +93,8 @@
   const xy=raw.match(/^\s*\(?\s*(\d{1,4})\s*[,，、/ ]\s*(\d{1,4})\s*\)?$/u);
   const stone=mode.type==='recipe'?mode.stone?.toUpperCase():null;
   const finish=list=>mode.type==='item'?ef.order(list,mode.filter.sort):list;
-  const pool=index.filter(o=>(mode.type==='all'||categoryOf(o.r)===mode.type||(mode.type==='system'&&o.r.id==='clairvoyance'))&&(!stone||o.r.recipe?.stones.includes(stone))&&(mode.type!=='item'||ef.allows(o.r,mode.filter)));
+  const bag=mode.type==='recipe'&&packBag(mode.bag)?mode.bag:null;
+  const pool=index.filter(o=>(mode.type==='all'||categoryOf(o.r)===mode.type||(mode.type==='system'&&o.r.id==='clairvoyance'))&&(!stone||o.r.recipe?.stones.includes(stone))&&(!bag||o.r.recipe.variants.some(v=>(!stone||v.gems.includes(stone))&&enough(v.gems,bag)))&&(mode.type!=='item'||ef.allows(o.r,mode.filter)));
   if(xy)return finish(pool.filter(o=>o.points.some(pair=>pair[0]===+xy[1]&&pair[1]===+xy[2])).map(o=>o.r));
   if(!keyword)return finish(pool.map(o=>o.r));
   const score=o=>o.title===keyword?100:o.aliases.includes(keyword)?96:o.title.startsWith(keyword)?88:o.title.includes(keyword)?82:o.aliases.some(a=>a.includes(keyword))?74:String(o.r.mapId)===keyword?68:o.body.includes(keyword)?24:0;
@@ -221,6 +244,7 @@
     </div>
    </header>
    ${x.variants.length>1?`<p class="recipe-conflict-summary">${esc(r.summary)}</p>${sharedComposition(x)}`:composition(x.variants[0],0,false,false)}
+   ${state.type==='recipe'&&packBag(state.bag)&&x.variants.length>1?`<p class="bag-variant">目前材料符合寫法 ${x.variants.map((v,i)=>(!state.stone||v.gems.includes(state.stone.toUpperCase()))&&enough(v.gems,state.bag)?String.fromCharCode(65+i):null).filter(Boolean).join('、')}。舊配方有差異，請展開下方備註查看排列。</p>`:''}
    ${x.mps.length>1?`<p class="recipe-mp-diff">魔法消耗未確認：${x.mps.map(mp=>mp+' MP').join(' 或 ')}。</p>`:''}
    <p class="recipe-order">${esc(orderText)}</p>
    ${pair?`<div class="spell-pair">${icon('swap')}<span>前兩格對調</span><a data-catalogue-jump href="${esc(browseHref({type:'recipe',entry:pair.id}))}">對照 ${esc(pair.title)} ${icon('arrow')}</a></div>`:''}
@@ -307,25 +331,13 @@
   const template=document.getElementById('cover-template');
   template.after(template.content.cloneNode(true));
   const total=type=>db.records.filter(r=>categoryOf(r)===type).length;
-  directory.innerHTML=`<section class="directory-section" aria-labelledby="gear-heading">
-   <h2 id="gear-heading">裝備與魔法</h2>
-   <div class="gear-doorways">
-    ${door('item','武器、裝備與任務道具',sample(handbook.item.id,'door-sprite'),total('item'))}
-    ${door('gem','魔石原圖及取得方法',sample('life-gem','door-sprite'),total('gem'))}
-    ${door('recipe','魔石用量、次序與配方',sample('recipe-1000','door-sprite'),total('recipe'))}
-   </div></section>
-   <section class="directory-section world-doorways" aria-labelledby="explore-heading">
-    <h2 id="explore-heading">探索樂園</h2>
-    <div class="journey-doorways">
-     ${door('map','世界地圖、入口與迷宮路線','<span class="door-map-print" aria-hidden="true"><img src="assets/world-previews/dojo.webp" width="240" height="180" alt=""></span>')}
-     <div class="journey-links">
-      ${smallDoor('quest','前置條件、任務流程與升階')}
-      ${smallDoor('place','村莊、商店與座標')}
-      ${smallDoor('monster','出沒地點與掉落物')}
-      ${smallDoor('system','技能與遊戲機制')}
-     </div>
-     <a class="mentor-home-link" href="#/entry/quest-explorer">${icon('flag')} 二轉建議路線：十九位技能師 ${icon('arrow')}</a>
-    </div></section>`;
+  const link=(href,name,detail,symbol)=>`<a class="directory-door" href="${href}"><span class="door-symbol">${icon(symbol)}</span><span class="door-label"><strong>${name}</strong><small>${detail}</small></span>${icon('arrow')}</a>`;
+  const group=(title,doors)=>`<section class="directory-section"><h3>${title}</h3>${doors.join('')}</section>`;
+  directory.innerHTML=`<h2 class="home-index-title">全部分類</h2><div class="home-index-groups">
+   ${group('裝備與魔法',[door('item','武器、裝備與任務道具',sample(handbook.item.id,'door-sprite'),total('item')),door('gem','原圖與取得方法',sample('life-gem','door-sprite'),total('gem')),door('recipe','依持有魔石篩選',sample('recipe-1000','door-sprite'),total('recipe')),link('#/catalogue/systems?entry=word-magic','言靈魔法','對話指令及效果','wand')])}
+   ${group('角色與任務',[smallDoor('skill','技能效果與學習方式'),smallDoor('system','角色階級與遊戲機制'),smallDoor('quest','委託、獎勵及前置條件'),link('#/entry/quest-adventurer','一轉 · 冒險者','取得光輝魚鱗','flag'),link('#/entry/quest-explorer','二轉 · 探險家','砂時鐘與十九位導師路線','hourglass'),link('#/entry/quest-hero','三轉 · 勇者','黑島與白島任務','flag')])}
+   ${group('地圖與探索',[smallDoor('map','世界地圖、地標與交通'),link('#/maps/routes','迷宮樓層','查看樓層及步行路線','cave'),link('#/maps/archive','舊攻略圖','按地區查找原圖','image'),link('#/maps/timecastle','時空城轉場','時段、燈號及傳送去向','portal'),smallDoor('place','村莊、商店與座標'),smallDoor('monster','出沒地點與掉落物')])}</div>`;
+
  }
  function hideSuggestions(){suggest.hidden=true;suggestStatus.textContent='';}
  function showSuggestions(){
@@ -396,7 +408,7 @@
   state.id=current?.id??null;
   if(updateURL)commit(updateURL);
   browseTitle.textContent=state.query?'搜尋結果':state.type==='recipe'?'瀏覽法術':state.view==='search'?'搜尋結果':'瀏覽條目';
-  counter.textContent=state.type==='recipe'?`${list.length} 招`:`${list.length} 筆條目`;
+  counter.textContent=state.type==='recipe'?`${list.length} 招${packBag(state.bag)?' · 材料相符':''}`:`${list.length} 筆條目`;
   home.classList.toggle('is-recipe-view',spellView);
   layout.classList.toggle('layout--recipes',spellView);
   layout.classList.toggle('layout--empty',spellView&&!shown.length);
@@ -409,12 +421,13 @@
   indexTitle.querySelector('span').textContent=state.type==='skill'?'技能索引':state.type==='recipe'?'法術索引':'搜尋結果';
   jumpIndex.title=state.type==='skill'?'選擇技能':'選擇法術';jumpIndex.setAttribute('aria-label',jumpIndex.title);
   jumpIndex.hidden=!spellView||!shown.length;
+  syncBag();
   materialFilter.hidden=!state.stone;
-  materialFilter.innerHTML=state.stone?`<span>用到 ${esc(state.stone.toUpperCase())} 魔石（任何來源）</span><a class="stone-map" data-catalogue-jump href="${esc(browseHref({type:'recipe',q:state.query}))}">清除魔石篩選</a>`:'';
+  materialFilter.innerHTML=state.stone?`<span>用到 ${esc(state.stone.toUpperCase())} 魔石（任何來源）</span><a class="stone-map" data-catalogue-jump href="${esc(browseHref({type:'recipe',q:state.query,bag:state.bag}))}">清除魔石篩選</a>`:'';
   tiles.innerHTML=shown.length?(state.type==='item'?equipmentTable(shown):`<div class="record-grid">${shown.map(r=>tile(r,r.id===state.id,spellView)).join('')}</div>`):
    `<div class="empty"><h2>${state.query?`找不到「${esc(state.query)}」`:state.view==='search'?'請輸入名稱或座標':'沒有符合條件的條目'}</h2>
-    <p>${state.view==='search'&&!state.query?'也可從圖鑑首頁選擇分類。':'請嘗試別名或座標，或清除搜尋條件。'}</p>
-    ${state.query||state.stone||(state.type==='item'&&ef.keys.some(k=>state.filter[k]))?'<button type="button" data-reset>清除篩選</button>':'<a href="#/home">返回分類入口 →</a>'}</div>`;
+    <p>${state.view==='search'&&!state.query?'也可從圖鑑首頁選擇分類。':packBag(state.bag)?'沒有配方符合目前的魔石種類、數量及搜尋條件。請調整持有數量，或清除篩選。':'請嘗試別名或座標，或清除搜尋條件。'}</p>
+    ${state.query||state.stone||packBag(state.bag)||(state.type==='item'&&ef.keys.some(k=>state.filter[k]))?'<button type="button" data-reset>清除篩選</button>':'<a href="#/home">返回分類入口 →</a>'}</div>`;
   paging.innerHTML=pages>1?`<button type="button" data-page="${state.page-1}" aria-label="上一頁" title="上一頁" ${state.page===1?'disabled':''}>${spellView?icon('chevron'):'上一頁'}</button><span>${state.page} / ${pages}</span><button type="button" data-page="${state.page+1}" aria-label="下一頁" title="下一頁" ${state.page===pages?'disabled':''}>${spellView?icon('chevron'):'下一頁'}</button>`:'';
   inspect(current);
  }
@@ -489,7 +502,7 @@
   }
   const link=event.target.closest('[data-entry]');
   if(link&&tiles.contains(link)&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey&&event.button===0){event.preventDefault();select(link.dataset.entry);}
-  if(event.target.closest('[data-reset]')){state={...state,query:'',stone:null,filter:ef.read(new URLSearchParams()),page:1,id:null};q.value='';render('push');q.focus();}
+  if(event.target.closest('[data-reset]')){state={...state,query:'',stone:null,bag:{},filter:ef.read(new URLSearchParams()),page:1,id:null};q.value='';render('push');q.focus();}
  });
  document.addEventListener('pointerdown',e=>{if(!finderStack.contains(e.target))hideSuggestions();if(!switcher.contains(e.target))switcher.open=false;});
  document.addEventListener('error',event=>{

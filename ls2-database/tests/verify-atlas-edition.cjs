@@ -24,7 +24,7 @@ fs.mkdirSync(out,{recursive:true});
   await p.goto(url);await home.locator('.directory-door').first().waitFor();
   await p.evaluate(()=>window.editionTestState='same document');
   const backdrop=await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor);
-  assert.equal(await home.locator('.directory-door').count(),8);
+  assert.equal(await home.locator('.directory-door').count(),16);
   assert.equal(await home.locator('.record').count(),0);
   assert.equal(await home.locator('.catalogue-library').isVisible(),false);
   await snap('home-1440');

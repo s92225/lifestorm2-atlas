@@ -60,6 +60,10 @@ for(const s of g.walking){
    await p.evaluate(async()=>{await document.fonts.ready;const img=new Image();img.src=document.querySelector('#map-image').getAttribute('href');await img.decode();window.scrollTo(0,0);});
    await p.screenshot({path:path.join(out,name+'.png')});
   }
+  assert.equal(await map.getAttribute('href'),legacy.src);
+  assert.equal(await red.count(),1);
+  assert.deepEqual([g.archiveWalking[0].points.at(0),g.archiveWalking[0].points.at(-1)],g.evidence.originalStrokeEnds);
+  await p.getByRole('button',{name:'Reader 底圖',exact:true}).click();
   assert.equal(await map.getAttribute('href'),g.terrain.src);
   assert.ok(await p.locator('#map-id').getByText('9500.dat').isVisible());
   assert.equal(await nav.isVisible(),false);
@@ -79,7 +83,7 @@ for(const s of g.walking){
   assert.match(new URL(p.url()).hash,/archive-govan-1$/);
   await p.getByRole('button',{name:'攻略原圖',exact:true}).click();
   assert.equal(await map.getAttribute('href'),legacy.src);
-  assert.equal(await red.count(),0);
+  assert.equal(await red.count(),1);
   assert.equal(await btn.isVisible(),false);
   assert.equal(await p.locator('.map-key span').first().innerText(),'原圖紅線');
   await shot('govan-original-desktop');
@@ -103,6 +107,7 @@ for(const s of g.walking){
   const fallback=await b.newPage();
   await fallback.route('**/assets/govan/9500.webp',r=>r.abort());
   await fallback.goto(url+'#/maps/archive-govan-1');
+  await fallback.getByRole('button',{name:'Reader 底圖',exact:true}).click();
   await fallback.locator('#map-error').waitFor();
   assert.equal(await fallback.locator('.route-top').first().isVisible(),false);
   await fallback.getByRole('button',{name:'攻略原圖',exact:true}).click();

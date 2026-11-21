@@ -23,8 +23,8 @@ fs.mkdirSync(out,{recursive:true});
    await p.screenshot({path:path.join(out,name+'.png'),fullPage,animations:'disabled'});
   }
   await p.goto(url+'#/home');await dir.waitFor();
-  assert.equal(await dir.locator('a.directory-door').count(),8);
-  assert.equal(await categoryLink('二轉建議路線：十九位技能師').getAttribute('href'),'#/entry/quest-explorer');
+  assert.equal(await dir.locator('a.directory-door').count(),16);
+  assert.equal(await dir.getByRole('link',{name:/二轉 · 探險家/}).getAttribute('href'),'#/entry/quest-explorer');
   assert.equal(await lib.isVisible(),false);
   assert.equal(await p.locator('#records .record').count(),0);
   assert.equal(await scope.locator('article').count(),0);
@@ -49,7 +49,7 @@ fs.mkdirSync(out,{recursive:true});
    await categoryLink(label).click();await p.waitForURL(u=>u.hash===hash);await p.locator('#atlas-subpage h1').waitFor();
    await backHome();
   }
-  console.log('PASS 首頁 8 個分類，無清單或詳情；各分類有獨立網址、篩選範圍和重新整理支援');
+  console.log('PASS 首頁 16 個入口，無清單或詳情；各分類有獨立網址、篩選範圍和重新整理支援');
 
   await categoryLink('裝備與道具').click();await p.getByRole('heading',{name:'裝備與道具',exact:true,level:1}).waitFor();
   await lib.locator('.category-switch summary').click();

@@ -25,7 +25,7 @@ const make = (tag,className,txt) => {
   return node;
 };
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-let active=-1, record, surface, routeVisible=true, pinData=[], arrows=[], view, home, zoom=1, selection=null, layer=traced?'terrain':'archive';
+let active=-1, record, surface, routeVisible=true, pinData=[], arrows=[], view, home, zoom=1, selection=null, layer=archival&&!passage?'terrain':'archive';
 const layerButtons=[];
 if(gallery){
   root.classList.add('atlas-guide-maps');
@@ -280,7 +280,11 @@ function applySurface(){
     point('entry',record.enter,surface.start,record.entry);
     point('exit',record.leave,surface.end,record.exit);
   }
-  paintRoute(traced?verifiedSegments:record.walking);
+  // The full ink trace is in guide-image coordinates. Never project it onto the DAT.
+  const sourceRoute=passage&&layer==='archive';
+  if(passage)toggle.setAttribute('aria-label',sourceRoute?'強調原圖紅線':'顯示對位紅線');
+  if(sourceRoute){toggle.hidden=false;byId('notice').textContent='箭頭沿原圖紅線指示方向。關閉強調後仍可看見原圖上的細線。';}
+  paintRoute(sourceRoute?record.archiveWalking:traced?verifiedSegments:record.walking);
   measureFit();
 }
 function go(index,{updateURL=true,moveFocus=false}={}) {

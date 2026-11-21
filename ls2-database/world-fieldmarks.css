@@ -40,3 +40,12 @@
 .quest-layer-key label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer;font-size:14px}
 .quest-layer-key input{width:16px;height:16px;accent-color:#85401b}
 @media(max-width:540px){.world-toolbar:has(.world-more){flex-wrap:nowrap;gap:4px}.world-more summary{padding-inline:6px}}
+
+.world-fieldmarks .wf-connection line{fill:none;stroke-dasharray:6 4;stroke-linecap:round}
+.world-fieldmarks .wf-connection .connection-under{stroke:#18232b;stroke-width:4.5}
+.world-fieldmarks .wf-connection .connection-link{stroke:#d7f6f2;stroke-width:2}
+.world-fieldmarks .wf-connection.is-active .connection-link{stroke:#ffd169;stroke-width:3.5}
+.world-fieldmarks .wf-connection.is-active .connection-under{stroke-width:6}
+.world-fieldmarks .wf-connection.is-muted,.world-fieldmarks svg .wf-muted{opacity:.38}
+.world-fieldmarks .wf-connection .connection-hit{stroke:transparent;stroke-width:14;stroke-dasharray:none;pointer-events:stroke;cursor:pointer}
+.world-stage .wf-pin.wf-muted:not(:hover):not(:focus-visible){background:#263439;border-color:#748083;color:#d2d7d7}

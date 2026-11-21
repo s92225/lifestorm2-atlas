@@ -7,9 +7,9 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
  try{
   const p=await b.newPage({viewport:{width:1355,height:970}});p.setDefaultTimeout(5500);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));const $=s=>p.locator(s);
-  for(const [page,label] of [['home','二轉建議路線：十九位技能師'],['quests','二轉建議路線'],['maps','二轉建議路線']]){
+  for(const [page,label] of [['home',/二轉 · 探險家/],['quests','二轉建議路線'],['maps','二轉建議路線']]){
    await p.goto(url+'#/'+page);await p.getByRole('link',{name:label,exact:true}).click();
-   await p.getByRole('heading',{name:'二轉建議路線',exact:true}).waitFor();assert.ok(await $('.mg-stage').isVisible());
+   await $('#mentor-goal').selectOption('bow');assert.ok(await $('.mg-stage').isVisible());
   }
   await $('[data-mapmode="route"]').click();await $('[data-expand]').click();await p.waitForFunction(()=>document.fullscreenElement===document.querySelector('.mentor-viewer'));
   await p.waitForFunction(()=>document.querySelector('.mentor-route-port').clientHeight>innerHeight*.64);
@@ -18,17 +18,17 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
   const before=await chartWidth();await $('[data-route-scale="plus"]').click();assert.ok(await chartWidth()>before);
   await $('[data-route-scale="fit"]').click();await $('.mentor-route-port').hover();await p.mouse.wheel(0,-180);await p.waitForFunction(w=>document.querySelector('.mentor-route-port svg').getBoundingClientRect().width>w,before);
   await $('[data-route-scale="fit"]').click();await $('#mentor-goal').selectOption('sword');
-  await $('[data-bookend="start"]').click();assert.match(await $('#mentor-jump option:checked').innerText(),/^01/);
+  await $('#mentor-jump').selectOption({index:0});assert.match(await $('#mentor-jump option:checked').innerText(),/^01/);
   await $('[data-bookend="end"]').click();assert.equal(await $('#mentor-jump').inputValue(),'sword');
   await $('[data-station="sword"]').focus();await p.keyboard.press('Enter');assert.match(await $('.mentor-place').innerText(),/B3 酒館/);
   await $('.mentor-check input').check();await $('[data-dismiss]').click();
   assert.equal(await $('[data-station="sword"]').getAttribute('data-done'),'true');
-  await $('[data-mapmode="original"]').click();assert.ok(await $('.mentor-viewport').isVisible());
+  await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();assert.ok(await $('.mentor-viewport').isVisible());
   assert.equal(await $('.mentor-hotspots [aria-pressed=true]').getAttribute('data-hot'),'sword');
   assert.ok(await $('.mentor-viewport').evaluate(v=>v.clientHeight>innerHeight*.52));
   await $('[data-expand]').click();await p.waitForFunction(()=>!document.fullscreenElement);
   await $('[data-mapmode="route"]').click();
-  await $('#mentor-goal').selectOption('bow');await $('[data-bookend="start"]').click();await $('[data-expand]').click();await p.waitForFunction(()=>!!document.fullscreenElement);
+  await $('#mentor-goal').selectOption('bow');await $('#mentor-jump').selectOption({index:0});await $('[data-expand]').click();await p.waitForFunction(()=>!!document.fullscreenElement);
   await p.screenshot({path:path.join(out,'route-full-desktop.png')});await $('[data-expand]').click();
   // Browser embeds/iOS can expose no usable Fullscreen API; exercise the rejected-promise path as well.
   await p.addInitScript(()=>{Element.prototype.requestFullscreen=async()=>{throw new DOMException('Unavailable','NotAllowedError');};});
@@ -37,10 +37,10 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
   const mobile=await $('.mentor-lightbox').boundingBox();assert.equal(Math.round(mobile.width),390);assert.equal(Math.round(mobile.height),844);
   assert.ok(await $('.mentor-route-port').evaluate(v=>v.clientHeight>innerHeight*.53));
   await $('[data-bookend="end"]').click();await $('[data-station="bow"]').click();assert.match(await $('.mentor-place').innerText(),/釣魚人之屋/);
-  await $('[data-dismiss]').click();await $('[data-bookend="start"]').click();await p.screenshot({path:path.join(out,'route-full-mobile.png')});
+  await $('[data-dismiss]').click();await $('#mentor-jump').selectOption({index:0});await p.screenshot({path:path.join(out,'route-full-mobile.png')});
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.querySelector('.mentor-lightbox').open);
   await p.waitForFunction(()=>document.activeElement.hasAttribute('data-expand'));
-  await $('[data-expand]').click();await $('[data-mapmode="original"]').click();await $('[data-expand]').click();
+  await $('[data-expand]').click();await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();await $('[data-expand]').click();
   assert.ok(await $('.mentor-figure').isVisible());assert.notEqual(await p.evaluate(()=>document.body.style.overflow),'hidden');
   await $('[data-expand]').click();await p.evaluate(()=>location.hash='#/quests');await p.waitForFunction(()=>!document.querySelector('.mentor-planner'));
   assert.notEqual(await p.evaluate(()=>document.body.style.overflow),'hidden');

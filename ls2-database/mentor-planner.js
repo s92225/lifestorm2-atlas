@@ -12,6 +12,18 @@
   const names=new Map(roster.map(row=>[row[0],row]));
   const name=id=>names.get(stops[id].skill)[1],when=id=>stops[id].time??names.get(stops[id].skill)[3];
   let saved;try{saved=JSON.parse(localStorage.getItem(storageKey));}catch{}
+  const header=`<div class="mentor-head mentor-start"><small>二轉路線規劃</small><h2 id="mentor-title"><label for="mentor-goal">選擇想學的第四項技能</label></h2><p id="mentor-goal-hint">選定後即可查看拜訪次序，目標導師會排在第十九站。</p>
+   <select id="mentor-goal" aria-describedby="mentor-goal-hint"><option value="" disabled selected>請選擇目標技能</option>${roster.map(([skill])=>{const id=Object.keys(stops).find(k=>stops[k].skill===skill);return `<option value="${id}">${skill}</option>`;}).join('')}</select></div>`;
+  if(!['goal','station','connection','view','region'].some(k=>params.has(k))){
+   root.className='mentor-planner';root.innerHTML=header;
+   let child=null;const begin=(goal,resume=false)=>{
+    const query=new URLSearchParams({goal});if(!resume)query.set('station',itinerary(goal,saved?.arrival==='night'?'night':'day')[0][1][0]);
+    child=mount(root,roster,query);root.querySelector('#mentor-goal').focus({preventScroll:true});
+   };
+   root.querySelector('#mentor-goal').addEventListener('change',e=>{e.stopPropagation();begin(e.target.value);},{once:true});
+   if(has(saved?.goal)){const resume=document.createElement('button');resume.className='mentor-continue';resume.textContent='繼續上次行程：'+stops[saved.goal].skill;resume.onclick=()=>begin(saved.goal,true);root.firstElementChild.append(resume);}
+   return {destroy(){child?.destroy();}};
+  }
   let arrival=saved?.arrival==='night'?'night':'day';
   let goal=has(params.get('goal'))?params.get('goal'):has(saved?.goal)?saved.goal:'bow', legs=itinerary(goal,arrival), order=legs.flatMap(([,ids])=>ids);
   const done=new Set(Array.isArray(saved?.done)?saved.done.filter(has):[]);
@@ -23,11 +35,10 @@
   function save(){try{localStorage.setItem(storageKey,JSON.stringify({goal,arrival,done:[...done],active,plate}));}catch{}}
   const $=s=>root.querySelector(s);
   root.className='mentor-planner';
-  root.innerHTML=`<div class="mentor-viewer"><div class="mentor-head"><div><h2 id="mentor-title">二轉建議路線</h2><p>從拉蘭王宮出發。選擇希望學習的第四項技能，即可查看十九位導師的建議拜訪次序。</p></div>
-   <label for="mentor-goal">目標技能<select id="mentor-goal">${roster.map(([skill])=>{const id=Object.keys(stops).find(k=>stops[k].skill===skill);return `<option value="${id}">${skill}</option>`;}).join('')}</select></label></div>
-   <div class="mentor-modebar"><div class="mentor-modes" role="group" aria-label="地圖版本"><button type="button" data-mapmode="terrain" aria-pressed="true">${I('map')} 重繪地形圖</button><button type="button" data-mapmode="route" aria-pressed="false">${I('list')} 拜訪次序</button><button type="button" data-mapmode="original" aria-pressed="false">${I('image')} 攻略原圖</button></div><button type="button" data-expand aria-expanded="false">${I('expand')} 全螢幕</button></div>
+  root.innerHTML=`<div class="mentor-viewer">${header}
+   <div class="mentor-modebar"><div class="mentor-modes" role="group" aria-label="地圖版本"><button type="button" data-mapmode="terrain" aria-pressed="true">${I('map')} 重繪地形圖</button><button type="button" data-mapmode="route" aria-pressed="false">${I('list')} 拜訪次序</button></div><details class="mentor-reference"><summary>參考資料</summary><button type="button" data-mapmode="original" aria-pressed="false">${I('image')} 查看攻略原圖</button></details><button type="button" data-expand aria-expanded="false">${I('expand')} 全螢幕</button></div>
    <div class="mentor-geo-panel mentor-map-layout"><div class="mg-pane"></div><aside class="mg-transit-reader" aria-label="交通接駁詳情" hidden></aside></div>
-   <div class="mentor-route-panel" hidden><div class="mentor-origin"><button type="button" data-bookend="start" title="查看第一站">${I('flag')} 起點：拉蘭王宮</button>${I('arrow')}<button type="button" data-bookend="end" class="mentor-destination" title="查看最後一站"></button></div>
+   <div class="mentor-route-panel" hidden><div class="mentor-origin"><a href="#/maps?region=grenia&amp;layer=quest&amp;mark=sand-clock-start">${I('hourglass')} 砂時鐘起點：拉蘭王宮</a>${I('arrow')}<button type="button" data-bookend="end" class="mentor-destination" title="查看最後一站"></button></div>
     <div class="mentor-route-port" tabindex="0" role="region" aria-label="本站重繪分站圖，按站號查看導師"></div>
     <div class="mentor-maptools"><span>本站重繪 · 連線是拜訪次序，並非步行線。</span><div role="group" aria-label="路線圖縮放"><button type="button" data-route-scale="minus" aria-label="縮細路線圖">−</button><button type="button" data-route-scale="plus" aria-label="放大路線圖">＋</button><button type="button" data-route-scale="fit">適合闊度</button></div></div></div>
    <div class="mentor-archive-panel mentor-map-layout" hidden><figure class="mentor-figure"><div class="mentor-mapbar"><div class="mentor-tabs" role="group" aria-label="選擇原圖">${Object.entries(plates).map(([key,p])=>`<button type="button" data-plate="${key}">${p.label}</button>`).join('')}</div></div>
@@ -62,13 +73,14 @@
    }
   }
   function viewMode(next){
-   mode=next;viewer.dataset.mode=next;
+   mode=next;viewer.dataset.mode=next;$('.mentor-reference summary').textContent=next==='original'?'攻略原圖':'參考資料';
    $('.mentor-route-panel').hidden=next!=='route';$('.mentor-archive-panel').hidden=next!=='original';$('.mentor-geo-panel').hidden=next!=='terrain';
    if(next==='route')$('.mentor-strip').after(sheet);else $(next==='terrain'?'.mentor-geo-panel':'.mentor-archive-panel').append(sheet);
    info(false);drawSheet();
    root.querySelectorAll('[data-mapmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mapmode===next)));
    if(next==='route')chart.update(state(),true);else if(next==='terrain')geo.update(state(),plate,true);else center();
   }
+  $('.mentor-reference').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary').focus();}});
   function sizeChanged(on){
    viewer.classList.toggle('is-expanded',on);expand.setAttribute('aria-expanded',String(on));
    expand.innerHTML=I(on?'close':'expand')+(on?' 離開全螢幕':' 全螢幕');
@@ -171,7 +183,7 @@
    if(b.hasAttribute('data-other-shore')){visit(active,plate==='mainland'?'island':'mainland');return;}
    if(b.hasAttribute('data-info')){info(sheet.hidden);return;}
    if(b.hasAttribute('data-dismiss')){info(false);$('[data-info]').focus({preventScroll:true});return;}
-   if(b.dataset.mapmode){info(false);viewMode(b.dataset.mapmode);return;}
+   if(b.dataset.mapmode){const ref=$('.mentor-reference');ref.open=false;info(false);viewMode(b.dataset.mapmode);if(b.dataset.mapmode==='original')ref.querySelector('summary').focus();return;}
    if(b.dataset.routeScale){chart.zoom(b.dataset.routeScale);return;}
    if(b.dataset.bookend){info(false);visit(b.dataset.bookend==='start'?order[0]:goal);return;}
    if(b.dataset.hot){const id=b.dataset.hot;visit(id,plate,true);info(true);$('.mentor-hotspots [data-hot="'+id+'"]').focus({preventScroll:true});}

@@ -33,14 +33,14 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    assert.ok(!await p.locator('#atlas-subpage').getByText('找不到這個條目',{exact:true}).count());
    assert.ok(await p.locator('#atlas-subpage .evidence').count(),id);
   }
-  for(const [id,fact] of [['quest-adventurer','Lv 15'],['quest-explorer','第 19 站'],['quest-hero','最後一次記錄位置的長老']]){
+  for(const [id,fact] of [['quest-adventurer','降至 30 級'],['quest-explorer','第 19 站'],['quest-hero','最後一次記錄位置的長老']]){
    await goto('entry/'+id);
-   const panel=p.getByRole('region',{name:'升階後的角色變化'});
+   const panel=p.locator('.rank-effects');if(id==='quest-explorer'){assert.equal(await panel.evaluate(el=>el.open),false);await panel.locator(':scope > summary').click();}
    await panel.waitFor();
    assert.ok((await panel.innerText()).includes(fact),id);
    const note=panel.locator('details');
    assert.equal(await note.evaluate(el=>el.open),false);
-   assert.doesNotMatch(await panel.innerText(),/天魂|遊戲碼頭|沙威馬|幻殺傭兵團|風之樂園|減半/);
+   assert.doesNotMatch(await panel.innerText(),/天魂|遊戲碼頭|沙威馬|幻殺傭兵團|風之樂園/);
    assert.equal(await panel.locator('a:visible').count(),0);
    await note.locator('summary').click();
    assert.match(await note.innerText(),/減半.*沒有指明轉數或版本/);

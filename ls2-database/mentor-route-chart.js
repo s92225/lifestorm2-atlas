@@ -12,12 +12,12 @@
   legs.forEach(([label,ids,key],r)=>{
    const icon=window.LS2MentorGuide.regions[key][1],short=key==='east'?'王都近郊與密林':label;
    const start=order.indexOf(ids[0])+1, range=pad(start)+' – '+pad(start+ids.length-1);
-   y=compact?(r===0?32:y+64):52+r*92;
+   y=compact?(r===0?109:y+64):128+r*92;
    const gy=y;
    groups.push(compact?`<g class="mr-group"><rect x="57" y="${gy-28}" width="${w-70}" height="30" rx="3"/><text x="69" y="${gy-7}">${label}</text><text class="mr-range" x="${w-22}" y="${gy-8}" text-anchor="end">${range}</text></g>`:
     `<g class="mr-group"><use href="#i-${icon}" x="20" y="${gy-15}" width="22" height="22"/><text x="52" y="${gy}">${short}</text><text class="mr-range" x="52" y="${gy+20}">第 ${range} 站</text></g>`);
    ids.forEach((id,i)=>{
-    const x=compact?30:xLeft+(xRight-xLeft)*(r%2?1-i/(ids.length-1):i/(ids.length-1));
+    const x=compact?30:xLeft+(xRight-xLeft)*(r%2?1-i/Math.max(1,ids.length-1):i/Math.max(1,ids.length-1));
     if(compact)y+=i===0?35:57;
     if(previous){
      const [px,py]=previous;
@@ -43,9 +43,17 @@
       <text class="mr-skill" x="${compact?81:0}" y="${compact?18:50}" text-anchor="${compact?'start':'middle'}">${last?'終點 · ':''}${sub}</text></g>`);
    });
   });
+  const sx=compact?30:xLeft;
+  const start=window.LS2MentorGuide.start;
+  const origin=`<path class="mr-track turn" d="M${sx} 47 V${compact?130:114}" aria-hidden="true"/>
+    <a href="#/maps?region=grenia&amp;layer=quest&amp;mark=${start.id}" aria-label="砂時鐘起點：拉蘭王宮。查看地圖">
+    <rect x="${sx-17}" y="7" width="${compact?w-35:430}" height="57" rx="5" fill="#f2ebdb"/>
+    <use href="#i-hourglass" x="${sx-10}" y="22" width="21" height="24"/>
+    <text x="${sx+24}" y="29" class="mr-name">砂時鐘起點 · 拉蘭王宮 ↗</text>
+    <text x="${sx+24}" y="51" class="mr-skill">向二轉神官領取，不計入十九站</text></a>`;
   const h=y+(compact?37:64);
   return {w,h,markup:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="group" aria-label="十九站分區拜訪次序示意圖">
-    <g aria-hidden="true">${groups.join('')}${paths.join('')}</g>${rows.join('')}</svg>`};
+    <g aria-hidden="true">${groups.join('')}${paths.join('')}</g>${origin}${rows.join('')}</svg>`};
  }
  function mount(port,onVisit){
   let data,geometry,key='',factor=1,drag=null,hasDragged=false;

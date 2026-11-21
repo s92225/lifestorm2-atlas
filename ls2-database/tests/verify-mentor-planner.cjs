@@ -9,7 +9,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
   const p=await b.newPage({viewport:{width:1355,height:1080}}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
   await p.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());
-  await p.goto(base+'#/entry/quest-explorer');const $=s=>p.locator(s),goal=$('#mentor-goal'),details=$('.mentor-index');
+  await p.goto(base+'#/entry/quest-explorer');await p.locator('#mentor-goal').selectOption('bow');const $=s=>p.locator(s),goal=$('#mentor-goal'),details=$('.mentor-index');
   await goal.waitFor();const info=async()=>{if(!await $('.mentor-sheet').isVisible())await $('[data-info]').click();};
   const dismiss=async()=>{if(await $('[data-dismiss]').isVisible())await $('[data-dismiss]').click();};
   assert.ok(await $('.mg-stage').isVisible());await $('[data-mapmode="route"]').click();
@@ -28,7 +28,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
     assert.deepEqual(rows.slice(-3),tail);
     await $('[data-mapmode="terrain"]').click();
     for(const [j,station] of tail.entries())assert.equal(await $('[data-geo-pin="'+station+'"] b').innerText(),String(17+j));
-    await $('[data-mapmode="original"]').click();
+    await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
     for(const [j,station] of tail.entries())assert.equal(await $('[data-hot="'+station+'"] span').textContent(),String(17+j));
     await $('[data-mapmode="route"]').click();await info();
    }
@@ -39,7 +39,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    assert.ok(await $('.mentor-portraits img').evaluateAll(ims=>Promise.all(ims.map(im=>im.decode().then(()=>im.naturalWidth>0))).then(xs=>xs.every(Boolean))));
    await $('[data-resume]').click();assert.equal(await $('.mentor-stationhead b').innerText(),'01');
   }
-  await dismiss();await details.locator('summary').click();await $('[data-mapmode="original"]').click();
+  await dismiss();await details.locator('summary').click();await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
   const visited=new Set();
   for(const [key,n] of [['island',4],['mainland',17]]){
    await $('[data-plate="'+key+'"]').click();await $('[data-scale="fit"]').click();
@@ -75,7 +75,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    await dismiss();await details.locator('summary').click();
    if(width===390){await goal.selectOption('bow');await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:path.join(out,'mentor-mobile.png'),fullPage:true});}
   }
-  await p.goto(base+'#/entry/quest-explorer');await goal.selectOption('monk');await $('[data-mapmode="original"]').click();
+  await p.goto(base+'#/entry/quest-explorer');await p.locator('#mentor-goal').selectOption('bow');await goal.selectOption('monk');await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
   await $('[data-hot="monk"]').focus();await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.hot),'monk');assert.equal(await $('.mentor-identity h3').innerText(),'武鬥家');
   assert.deepEqual(errors,[]);
