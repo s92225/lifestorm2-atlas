@@ -12,6 +12,8 @@ const start=process.env.LS2_START_URL||'http://127.0.0.1:8766/ls2-database/atlas
    page.on('pageerror',e=>errors.push(e.message));
    page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
    await page.goto(start);
+   // The public root redirects to the atlas. Wait for its deferred navigation handlers.
+   await page.waitForFunction(()=>Boolean(window.LS2AtlasCatalogue));
    const menu=page.locator('#atlas-sections'),trigger=menu.locator('summary');
    await trigger.focus();await trigger.press('Enter');await menu.getByText('言靈魔法').waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
