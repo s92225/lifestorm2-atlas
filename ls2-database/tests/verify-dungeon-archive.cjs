@@ -15,7 +15,7 @@ assert.equal(new Set(maps.map(m=>m.key)).size,maps.length);
 assert.equal(missing.length,14);
 assert.deepEqual(pairing.result,{dojo:'unconfirmed','lake-b2':'unconfirmed','lake-b4':'unconfirmed',mapsAdded:0});
 assert.deepEqual(groups.find(g=>g.key==='lake').maps.map(m=>m.key),['archive-lake-1','archive-lake-2','archive-lake-3']);
-assert.match(missing.find(m=>m.name==='冒險道場室內').note,/LS2Reader 備份亦未確認室內圖號/);
+assert.match(missing.find(m=>m.name==='冒險道場室內').note,/室內原圖及 Reader 圖號尚未確認/);
 for(const m of maps){
  assert.match(m.url,/^https:\/\/omega\.idv\.tw\//);
  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,m.src))).digest('hex'),m.sha256);
@@ -55,15 +55,28 @@ for(const m of maps){
   const viewer=p.locator('.atlas-guide-maps');await viewer.waitFor();
   assert.ok(await p.locator('.map-context a[href*="place-wind-grenia-709-850"]').isVisible());
   assert.match(await p.locator('.page-head a').getAttribute('href'),/region=grenia/);
+  async function verifyLakeEvidence(){
+   assert.equal(await viewer.locator('.route-top,.endpoint,.pin').count(),0);
+   assert.match(await p.locator('.map-context').innerText(),/B2 威斯塔與索尼爾兩側的原圖均未尋獲/);
+   const note=p.locator('#map-context details');assert.equal(await note.evaluate(el=>el.open),false);await note.locator('summary').click();
+   assert.equal(await p.getByRole('link',{name:'下載 B2 路線查核'}).getAttribute('href'),'LifeStorm2-湖洞路線證據.md');
+  }
+  await verifyLakeEvidence();
   await viewer.locator('#next').click();
   await p.waitForURL(/archive-lake-2\?from=grenia/);
+  await verifyLakeEvidence();
   await viewer.locator('#next').click();
   await p.waitForURL(/archive-lake-3\?from=grenia/);
   assert.deepEqual(await p.locator('.breadcrumb [aria-current]').allTextContents(),['湖的洞窟 · B3']);
   assert.equal(await viewer.locator('#map-image').getAttribute('href'),'assets/dungeon-archive/wind-mizuumi_3.gif');
-  assert.equal(await viewer.locator('.route-top,.endpoint,.pin').count(),0);
-  assert.match(await p.locator('.page-head p').innerText(),/B2／B4.*未能確認圖號/);
+  await verifyLakeEvidence();
+  assert.match(await p.locator('.page-head p').innerText(),/B2、B4.*未確認對應的 Reader 底圖/);
   assert.equal(await p.locator('.map-context a[download]').count(),1);
+  const download=p.waitForEvent('download');
+  await p.getByRole('link',{name:'下載 B2 路線查核'}).click();
+  const notes=await download;
+  assert.equal(await notes.failure(),null);
+  assert.match(fs.readFileSync(await notes.path(),'utf8'),/mizuumi_2s\.gif.*[\s\S]+mizuumi_2n\.gif/);
   const stage=viewer.locator('.stage'),sb=await stage.boundingBox();
   await p.mouse.move(sb.x+sb.width*.48,sb.y+sb.height*.47);await p.mouse.wheel(0,-145);
   await p.waitForFunction(()=>parseFloat(document.querySelector('#zoom-readout').textContent)>100);

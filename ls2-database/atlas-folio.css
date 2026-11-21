@@ -1,0 +1,128 @@
+/* The guide's cover can be expressive; records and route geometry stay literal. */
+@font-face{
+ font-family:"Atlas Mincho";src:url("assets/editorial/noto-serif-tc-display.woff2") format("woff2");
+ font-weight:650;font-style:normal;font-display:swap
+}
+:root{
+ --folio-paper:#f8f6ef;--folio-ink:#233b35;--folio-line:#cfcabe;--folio-rust:#994525;
+ --folio-title:"Atlas Mincho","Songti TC","PMingLiU",serif;
+ --base:var(--folio-paper);--chrome:var(--folio-paper)
+}
+.atlas-edition .masthead{border-color:var(--folio-line)}
+.mast-inner{padding-inline:0}
+.wordmark b{font-family:var(--folio-title);font-weight:650;letter-spacing:.04em;color:var(--folio-ink)}
+.wordmark .mark{width:31px;height:31px}
+.wordmark small{letter-spacing:.035em}
+.cover-plate,.cover-imprint{display:none}
+.is-directory .cover-imprint{display:block}
+.is-directory .cover-plate{display:grid}
+.is-directory .home-lookup h1,.is-catalogue-page .home-lookup h1,
+.directory-section h2,#atlas-subpage .page-head h1{
+ font-family:var(--folio-title);font-weight:650;color:var(--folio-ink)
+}
+#atlas-home.is-directory{padding-top:clamp(24px,3.25vw,48px)}
+.is-directory .home-scene{
+ display:grid;grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);gap:clamp(26px,4vw,68px);
+ align-items:center;min-height:0;margin:0;padding:0;background:none;text-align:start;border:0;border-radius:0;box-shadow:none
+}
+.is-directory .home-lookup{width:100%;min-width:0;position:relative;z-index:1}
+.is-directory .home-lookup h1{font-size:clamp(48px,5.65vw,82px);line-height:1.15;letter-spacing:-.035em}
+.cover-imprint{margin-top:7px;color:var(--folio-rust);font:italic clamp(22px,2.05vw,31px)/1.2 Georgia,"Times New Roman",serif}
+.is-directory .home-lookup>p{margin:clamp(17px,1.95vw,30px) 0 13px;font-size:16px;line-height:1.6;color:#484e46}
+.is-directory .finder-stack{max-width:460px;margin:0}
+.is-directory .finder{min-height:54px;border-color:#b9b5a7;border-radius:7px;box-shadow:none}
+.is-directory .finder-submit{background:#a7421d;border:0;border-radius:4px;min-height:42px;transition:none}
+.is-directory .finder-submit:hover{background:#863619}
+.is-directory .home-examples{justify-content:start;margin:2px 0 0;gap:11px}
+.is-directory .home-examples button{text-decoration:underline;text-decoration-color:#beb7a7;text-underline-offset:4px}
+.cover-plate{min-width:0;margin:0;gap:7px}
+.cover-plate img{
+ display:block;width:100%;height:auto;aspect-ratio:2.05;object-fit:cover;object-position:50% 65%;background:#dae0ce
+}
+.cover-plate figcaption{
+ display:flex;align-items:baseline;justify-content:space-between;gap:8px;line-height:1.4;
+ color:#655e50;font-size:11px;letter-spacing:.045em
+}
+.cover-plate figcaption span:first-child{font-size:13px;color:#4d5549;letter-spacing:.1em}
+#catalogue-directory:not([hidden]){
+ display:grid;grid-template-columns:1fr 1.14fr;gap:clamp(32px,5vw,76px);margin-top:clamp(34px,4.15vw,60px)
+}
+.directory-section{min-width:0}
+.directory-section h2{
+ font-size:clamp(24px,2.05vw,31px);line-height:1.3;letter-spacing:.01em;
+ margin:0;padding-bottom:12px;border-bottom:2px solid var(--folio-ink)
+}
+.gear-doorways,.journey-doorways{display:block;background:none;border:0;border-radius:0}
+.is-directory .directory-section .directory-door{
+ min-height:79px;padding:13px 6px;gap:16px;
+ background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--folio-line)
+}
+.gear-doorways .door-sprite{
+ --image-size:37px;display:grid;place-items:center;width:50px;height:50px;
+ background:#e9e6db;border-radius:4px;flex:none
+}
+.gear-doorways .door-sprite img{max-width:37px;max-height:37px}
+.directory-door .door-label strong{font-size:18px;color:var(--folio-ink);font-weight:600}
+.directory-door .door-label small{font-size:13px;line-height:1.45;color:#58594e}
+.door-total{margin-inline-start:auto;white-space:nowrap;color:#625e52;font-size:12px;font-variant-numeric:tabular-nums}
+.gear-doorways .directory-door>.icon:last-child{margin-inline-start:0}
+.journey-links{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.is-directory .directory-section .door-map{display:flex;min-height:79px;isolation:auto}
+.door-map-print{display:block;width:82px;height:50px;overflow:hidden;background:#dfdfcf;border-radius:3px;flex:none}
+.door-map-print img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
+.journey-doorways .door-symbol{border:0;background:transparent;color:var(--folio-rust);width:26px}
+.journey-doorways .door-symbol .icon{width:21px;height:21px}
+.journey-links .door-label strong{font-size:16px}
+.is-directory .directory-section .directory-door>.icon:last-child{width:16px;color:#766d5c}
+.directory-section .directory-door:focus-visible{outline-offset:-2px}
+@media(hover:hover){
+ .is-directory .directory-section .directory-door:hover{background:#efece2}
+ .is-directory .directory-section .directory-door:hover>.icon:last-child{color:var(--folio-rust);transform:translateX(3px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .directory-section .directory-door>.icon:last-child{transition:transform .16s var(--ease-row)}
+}
+@media(prefers-reduced-motion:reduce){
+ .is-directory .directory-section .directory-door:hover>.icon:last-child{transform:none}
+}
+@media(max-width:900px){
+ .is-directory .home-scene{grid-template-columns:1fr 1fr;gap:24px}
+ #catalogue-directory:not([hidden]){grid-template-columns:.95fr 1.05fr;gap:28px}
+ .journey-links{column-gap:12px}
+ .is-directory .directory-section .directory-door{gap:10px}
+}
+@media(max-width:700px){
+ #atlas-home.is-directory{padding-top:25px}
+ .is-directory .home-scene{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ .is-directory .home-lookup h1{font-size:clamp(43px,8vw,54px)}
+ .cover-imprint{font-size:22px;margin-top:3px}
+ .is-directory .home-lookup>p{max-width:none;margin:14px 0 10px;font-size:15px}
+ .is-directory .finder-stack{max-width:none}
+ .is-directory .home-examples{gap:9px;margin-top:0}
+ .cover-plate{gap:4px}
+ .cover-plate img{aspect-ratio:2.35;object-position:50% 68%}
+ #catalogue-directory:not([hidden]){grid-template-columns:minmax(0,1fr);gap:27px;margin-top:26px}
+ .directory-section h2{font-size:25px;padding-bottom:9px}
+ .is-directory .directory-section .directory-door{min-height:64px;padding:8px 5px;gap:12px}
+ .gear-doorways .door-sprite{--image-size:30px;width:40px;height:40px}
+ .gear-doorways .door-sprite img{max-width:30px;max-height:30px}
+ .directory-door .door-label strong{font-size:16px}
+ .door-map-print{width:64px;height:43px}
+}
+@media(max-width:400px){
+ .journey-links{grid-template-columns:minmax(0,1fr)}
+}
+.quest-accounts .facts a,.quest-roster .reference-body a{color:var(--warm);text-decoration:underline;text-underline-offset:.18em}
+.quest-accounts .facts dt,.quest-accounts .facts dd{min-width:0;overflow-wrap:anywhere}
+.rank-effects{color:var(--folio-ink);margin:1.25rem 0 1.75rem}
+.rank-effects h2{font-size:1.15rem;margin:0 0 .65rem}
+.rank-effects dl{margin:0;max-width:80ch}
+.rank-effects dl>div{display:grid;grid-template-columns:minmax(5rem,8em) 1fr;gap:1rem;border-top:1px solid var(--folio-line);padding:.7rem 0}
+.rank-effects dt{font-weight:600}.rank-effects dd{margin:0;line-height:1.65}
+.rank-effects small{display:block;font-size:.77em;margin-top:.18rem}.rank-effects a{color:var(--folio-rust);text-underline-offset:.18em}
+@media(max-width:600px){.rank-effects dl>div{grid-template-columns:1fr;gap:.15rem}}
+.quest-roster table{width:100%;border-collapse:collapse;font-size:14px}
+.quest-roster :is(td,th){padding:8px 7px;text-align:start;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.quest-roster small{display:block;font-weight:400;color:var(--muted)}
+.quest-roster summary{min-height:44px}
+#atlas-subpage .status[data-status=disputed]{color:#7e381a;background:#f7ebdf}

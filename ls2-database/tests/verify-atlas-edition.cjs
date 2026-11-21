@@ -13,8 +13,8 @@ fs.mkdirSync(out,{recursive:true});
  try{
   const p=await b.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
-  p.on('requestfailed',r=>{if(r.failure()?.errorText!=='net::ERR_ABORTED')errors.push(r.url());});
-  p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8766/'))external.push(r.url());});
+  p.on('requestfailed',r=>{if(r.failure()?.errorText!=='net::ERR_ABORTED')errors.push(r.failure()?.errorText+' '+r.url());});
+  p.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==new URL(url).origin)external.push(r.url());});
   const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   async function snap(name){
    await settle();await p.evaluate(async()=>{await document.fonts.ready;for(const img of document.querySelectorAll('img'))if(img.checkVisibility())await img.decode();});
@@ -39,7 +39,12 @@ fs.mkdirSync(out,{recursive:true});
   await nav.getByRole('link',{name:'地圖',exact:true}).click();
   await scope.getByRole('button',{name:/^冒險道場，/}).click();
   assert.match(await scope.locator('.world-inspector').innerText(),/太鼓判/);
-  assert.match(await scope.locator('.world-list-note').innerText(),/橙色洞口：有紅線或洞內攻略圖/);
+  assert.match(await scope.locator('.world-list-note').innerText(),/文字的圖針代表傳送點或任務地點.*數字圓點表示附近有多個一般地點/);
+  const kind=scope.locator('#world-kind');
+  await kind.selectOption({label:'已有紅線地圖'});
+  const matches=await scope.locator('.world-place-list a').evaluateAll(es=>es.map(el=>el.getAttribute('href')));
+  assert.deepEqual(matches.sort(),['#/maps/b1-east?from=londinia&place=north-exit','#/maps/b1-west?from=londinia&place=dojo','#/maps/sea-tunnel?from=londinia&place=manor']);
+  await kind.selectOption('');
   const mapCanvas=await scope.locator('.world-stage').evaluate(e=>getComputedStyle(e).backgroundColor);
   await snap('map-1440');
   await scope.getByRole('link',{name:'查看 B1 西側路線',exact:true}).click();
@@ -73,6 +78,9 @@ fs.mkdirSync(out,{recursive:true});
      return {overflow:document.documentElement.scrollWidth>innerWidth,h1:[...document.querySelectorAll('h1')].filter(shown).length,refs};
     });
     assert.deepEqual(audit,{overflow:false,h1:1,refs:[]},width+' '+route);
+    await p.evaluate(async()=>{
+     await Promise.all([...document.images].filter(i=>i.checkVisibility()&&i.getBoundingClientRect().top<innerHeight).map(i=>i.decode()));
+    });
    }
   }
   console.log('PASS '+routes.length*5+' 個尺寸／頁面組合無橫向溢出或缺圖示');

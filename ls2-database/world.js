@@ -38,23 +38,45 @@ function shell(region,placeId){
    <p class="world-image-error" hidden>底圖未能載入，仍可使用地點列表。</p>
   </div>
   <div class="world-controls" aria-label="地圖操作"><button type="button" data-map-action="in" aria-label="放大地圖" title="放大">+</button><button type="button" data-map-action="out" aria-label="縮小地圖" title="縮小">−</button><button type="button" data-map-action="reset" aria-label="還原地圖" title="還原">${icon('expand')}</button><span class="world-zoom" aria-live="off">100%</span><div class="world-pan-controls"><button type="button" data-map-action="left" aria-label="向左平移">←</button><button type="button" data-map-action="up" aria-label="向上平移">↑</button><button type="button" data-map-action="down" aria-label="向下平移">↓</button><button type="button" data-map-action="right" aria-label="向右平移">→</button></div></div>
-   <p id="world-help" class="world-help">${local?'地面入口周邊，並非建築或迷宮內部圖。':'撳標記查看；數字代表附近多個地點，撳一下放大。'}<span>拖移／滾輪或雙指縮放</span></p>
+   <p id="world-help" class="world-help">${local?'地面入口周邊，並非建築或迷宮內部圖。':'選取標記可查看詳情；點選數字可放大附近的地點。'}<span>拖移／滾輪或雙指縮放</span></p>
  </div>
  ${!local?'<aside class="world-inspector" id="place-inspector" aria-labelledby="place-inspector-title" hidden></aside>':''}
- ${local?`<aside class="world-local-info"><span class="world-kind">${icon(typeIcon[type(local)])}地面局部圖 · ${data.places[local.id].mapId}.dat</span><h2>${e(local.title)}</h2><p class="world-xy">${icon('pin')}東 ${local.xy[0]} · 南 ${local.xy[1]}</p><p>${e(local.summary)}</p>${entrances[local.id]?`<a class="primary" href="${link(local)}">${icon('cave')}進入${entrances[local.id].map==='sea-tunnel'?'海底隧道':'地下迷宮'} ${icon('arrow')}</a>${entrances[local.id].note?`<p class="world-caution">${e(entrances[local.id].note)}</p>`:''}`:archiveEntrances[local.id]?`<p><a class="primary" href="${link(local)}">${icon('image')}查看洞內攻略圖 ${icon('arrow')}</a></p>`:`<p class="world-caution">${type(local)==='village'?'村落建築的室內圖未配對；目前展示地面入口一帶。':'此地內部圖未確認；目前只有入口周邊。'}</p>`}${local.status==='conflict'?'<p class="world-caution">舊來源座標有分歧，此處按主座標定位；差異請看條目。</p>':''}${!data.places[local.id].hasGroundAtCoordinate?'<p class="world-caution">此落點在備份中沒有地面圖塊；不能視為已驗證位置。</p>':''}<a class="secondary" href="#/entry/${local.id}">相關任務與物品 ${icon('arrow')}</a><a class="world-return" href="#/maps?region=${region}&focus=${local.id}">${icon('map')}返回${e(r.title)}大地圖</a></aside>`:
- `<aside class="world-directory"><form class="world-find" role="search"><label for="world-q">搵地圖上的地點</label><div><input id="world-q" name="q" type="search" placeholder="村名、迷宮或座標…" autocomplete="off"><button type="submit" aria-label="定位搜尋結果">${icon('search')}</button></div></form><label class="world-filter-label" for="world-kind">地點類型<select id="world-kind" name="kind"><option value="">全部地點</option><option value="route">已有紅線地圖</option>${dungeonArchive?'<option value="archive">有洞內攻略圖</option>':''}<option value="village">村落／城鎮</option><option value="dungeon">其他迷宮入口</option><option value="landmark">其他地標</option></select></label><details class="world-place-list" ${matchMedia('(min-width: 901px)').matches?'open':''}><summary><span>地點列表</span><span class="world-count"></span></summary><ul></ul></details><p class="world-list-note">${icon('cave')}${dungeonArchive?'橙色洞口：有紅線或洞內攻略圖':'深綠：可入紅線地圖'}<br>其餘先看地面局部圖；內部圖待配對。</p></aside>`}
+ ${local?`<aside class="world-local-info"><span class="world-kind">${icon(typeIcon[type(local)])}地面局部圖 · ${data.places[local.id].mapId}.dat</span><h2>${e(local.title)}</h2><p class="world-xy">${icon('pin')}東 ${local.xy[0]} · 南 ${local.xy[1]}</p><p>${e(local.summary)}</p>${entrances[local.id]?`<a class="primary" href="${link(local)}">${icon('cave')}進入${entrances[local.id].map==='sea-tunnel'?'海底隧道':'地下迷宮'} ${icon('arrow')}</a>${entrances[local.id].note?`<p class="world-caution">${e(entrances[local.id].note)}</p>`:''}`:archiveEntrances[local.id]?`<p><a class="primary" href="${link(local)}">${icon('image')}查看洞內攻略圖 ${icon('arrow')}</a></p>`:`<p class="world-caution">${type(local)==='village'?'村落建築的室內圖未配對；目前展示地面入口一帶。':'此地內部圖未確認；目前只有入口周邊。'}</p>`}${local.status==='conflict'?'<p class="world-caution">確切座標尚未確認；圖針僅供定位參考。</p>':''}${!data.places[local.id].hasGroundAtCoordinate?'<p class="world-caution">此落點在備份中沒有地面圖塊；不能視為已驗證位置。</p>':''}<a class="secondary" href="#/entry/${local.id}">相關任務與物品 ${icon('arrow')}</a><a class="world-return" href="#/maps?region=${region}&focus=${local.id}">${icon('map')}返回${e(r.title)}大地圖</a></aside>`:
+ `<aside class="world-directory"><form class="world-find" role="search"><label for="world-q">搜尋地點</label><div><input id="world-q" name="q" type="search" placeholder="村名、迷宮或座標…" autocomplete="off"><button type="submit" aria-label="定位搜尋結果">${icon('search')}</button></div></form><label class="world-filter-label" for="world-kind">地點類型<select id="world-kind" name="kind"><option value="">全部地點</option><option value="route">已有紅線地圖</option>${dungeonArchive?'<option value="archive">有洞內攻略圖</option>':''}<option value="village">村落／城鎮</option><option value="dungeon">其他迷宮入口</option><option value="landmark">其他地標</option></select></label><details class="world-place-list" ${matchMedia('(min-width: 901px)').matches?'open':''}><summary><span>地點列表</span><span class="world-count"></span></summary><ul></ul></details><p class="world-list-note">${icon('cave')}${dungeonArchive?'橙色洞口：有紅線或洞內攻略圖':'深綠：可入紅線地圖'}<br>其餘先看地面局部圖；內部圖待配對。</p></aside>`}
  </div><p class="world-data-caution">${icon('map')}舊版地圖，未經現行遊戲實測；空白區不代表可通行。</p><details class="reference-disclosure world-reference"><summary>地圖資料來源</summary><div class="reference-body"><p>底圖由 LS2Reader 備份圖塊重建，落點配對舊座標表；局部圖只展示地面入口周邊，不代表室內圖已確認。</p><a href="#/coverage">來源與缺漏 ${icon('arrow')}</a></div></details></section>`;
 }
 function mount(root,options={}){
  const place=byId.get(options.placeId),region=place?.region??options.region??'londinia',asset=place?data.places[place.id]:data.regions[region];
  if(!asset)throw Error('Unknown world region');root.innerHTML=shell(region,place?.id);
  const stage=root.querySelector('.world-stage'),image=root.querySelector('.world-image'),pins=root.querySelector('.world-pins');
+ const field=!place&&window.LS2WorldFieldmarks,layer=field&&['quest','transit'].includes(options.layer)?options.layer:'all';
+ const fieldAll=field?field.marks.filter(m=>m.region===region&&(layer==='all'||m.layer===layer||(layer==='quest'&&m.id==='transit-ruine-0'))):[];
+ let fieldSelected=fieldAll.find(m=>m.id===options.mark)?.id??null,fieldRows=[];
+ let fieldHost=null;
+ if(field){
+  fieldHost=document.createElement('div');fieldHost.className='world-fieldmarks';fieldHost.setAttribute('aria-label','傳送及任務地圖標記');stage.append(fieldHost);
+  const tools=root.querySelector('.world-toolbar');
+  tools.insertAdjacentHTML('afterend',`<nav class="wf-toolbar" aria-label="大地圖標記"><div>${[['all','map','總覽'],['transit','portal','傳送與交通'],['quest','hourglass','砂時鐘任務']].map(([id,sym,label])=>`<a href="${field.href(region,id)}" ${id===layer?'aria-current="page"':''}>${icon(sym)}${label}</a>`).join('')}</div><a class="wf-start" href="${field.href('grenia','quest','sand-clock-start')}">${icon('flag')}定位砂時鐘起點 ${icon('arrow')}</a></nav>`);
+  const example=region==='londinia'?'transit-hut-1':'transit-ruine-0';
+  root.querySelector('.wf-start').insertAdjacentHTML('beforebegin',`<a class="wf-find-warp" href="${field.href(region,'transit',example)}">${icon('warp-pin')}定位傳送針</a>`);
+  root.querySelector('.wf-find-warp').addEventListener('click',ev=>{
+   if(ev.currentTarget.hash!==location.hash||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+   ev.preventDefault();const input=root.querySelector('#world-q');input.value='';input.dispatchEvent(new Event('input'));
+   openField(fieldAll.find(m=>m.id===example),true);stage.focus({preventScroll:true});stage.scrollIntoView({block:'nearest'});
+  });
+  for(const a of tools.querySelectorAll('.world-regions a')){const k=new URLSearchParams(a.hash.split('?')[1]).get('region');a.href=field.href(k,layer);}
+  if(layer!=='all'){root.querySelector('.world-filter-label').hidden=true;root.querySelector('.world-place-list').open=true;}
+  root.querySelector('.world-list-note').textContent=layer==='transit'?'圖針只標示已確認的位置。渡船與地下道屬交通路段，並非即時傳送。':layer==='quest'?'兩張地圖合計十九位導師。船上、室內或座標未確認的導師，只標示附近地標。':'有文字的圖針代表傳送點或任務地點；數字圓點表示附近有多個一般地點。';
+  if(layer!=='all')root.querySelector('.world-place-list summary span').textContent=layer==='quest'?'起點、導師與傳送':'傳送與交通標記';
+  root.querySelector('#world-help').firstChild.textContent=layer==='all'?'選取圖針可查看詳情；點選數字圓點可放大。':'引線連接標籤與地點，不代表步行路線。選取圖針可查看詳情。';
+  root.querySelector('#world-q').placeholder=layer==='quest'?'導師、技能或座標…':layer==='transit'?'傳送點、目的地或座標…':'地名、傳送、砂時鐘或座標…';
+ }
  const bounds=asset.contentBounds??[0,0,asset.width,asset.height],homeX=bounds[0]+bounds[2]/2,homeY=bounds[1]+bounds[3]/2;
- const key=place?'place-'+place.id:region,prior=states.get(key);let width=0,height=0,fit=1,zoom=prior?.zoom??1,cx=prior?.cx??homeX,cy=prior?.cy??homeY;
+ const key=place?'place-'+place.id:region+(layer==='all'?'':'-'+layer),prior=states.get(key);let width=0,height=0,fit=1,zoom=prior?.zoom??1,cx=prior?.cx??homeX,cy=prior?.cy??homeY;
  const all=records.filter(r=>r.region===region&&(!place||(r.xy[0]>=asset.crop[0]&&r.xy[0]<asset.crop[2]&&r.xy[1]>=asset.crop[1]&&r.xy[1]<asset.crop[3])));
  const inspector=root.querySelector('.world-inspector'),preferred=options.focus??history.state?.ls2MapSelection;
  const canPreview=id=>id===dojo.id||id===quickItem.vendorId;
- let selected=!place&&canPreview(preferred)&&byId.get(preferred)?.region===region?preferred:null;
+ let selected=!place&&!fieldSelected&&layer==='all'&&canPreview(preferred)&&byId.get(preferred)?.region===region?preferred:null;
  let filtered=all,q='',kind='',focus=selected??options.focus??place?.id,dead=false,dragged=false,raf=0;
  image.width=asset.width;image.height=asset.height;image.src=asset.src;
  image.addEventListener('error',()=>{root.querySelector('.world-image-error').hidden=false;});
@@ -119,6 +141,7 @@ function mount(root,options={}){
   }
   // Keep keyboard focus after a resize; pointer updates do not steal focus.
   if(active)pins.querySelector(`[data-world-id="${CSS.escape(active)}"]`)?.focus({preventScroll:true});
+  if(field)field.paint(fieldHost,fieldRows,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups);
   save();
  }
  function requestDraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redraw();});}
@@ -136,6 +159,17 @@ function mount(root,options={}){
  function locate(r,interact=true){const p=project(asset,r.xy);cx=p[0];cy=p[1];zoom=Math.max(zoom,region==='grenia'?5:2.2);focus=r.id;redraw();if(interact){buttonFor(r.id)?.focus({preventScroll:true});if(width<650)stage.scrollIntoView({block:'nearest'});}}
  function drawPreview(){
   if(!inspector)return;
+  const m=fieldAll.find(m=>m.id===fieldSelected);
+  if(m){
+   inspector.hidden=false;
+   const route=m.route&&field.routes[m.route],other=route?.nodes[1-m.side],otherKey=other?.region==='island'?'londinia':'grenia';
+   inspector.innerHTML=`<div class="inspector-heading"><div><h2 id="place-inspector-title" tabindex="-1">${e(m.name)}</h2><p>${icon(m.icon)}${e(m.tag)}</p></div><button class="inspector-close" type="button" aria-label="收起地點快覽">${icon('close')}</button></div>
+    <p class="wf-xy">東 ${m.xy[0]}　南 ${m.xy[1]}</p>${route?`<p class="wf-destination"><b>${e(route.name)}</b></p>`:''}<p>${e(m.note)}</p>
+    ${other?(other.xy?`<a class="inspector-secondary" href="${field.href(otherKey,'transit','transit-'+m.route+'-'+(1-m.side))}">地圖定位${m.side?'出發地':'另一端'}：${e(other.label)} ${icon('target')}</a>`:`<p class="wf-missing">${e(other.label)}：抵達位置未確認，地圖不設標記。</p>`):''}
+    ${m.shared?`<a class="inspector-secondary" href="${field.href(region,'transit',m.shared)}">${icon('portal')}查看此傳送點的目的地 ${icon('arrow')}</a>`:''}
+    <a class="inspector-secondary" href="${e(m.url)}">${e(m.cta)} ${icon('arrow')}</a><details class="wf-sources"><summary>備註：標記來源</summary>${m.refs.map(k=>`<a href="${e(field.sources[k][1])}" target="_blank" rel="noopener noreferrer">${e(field.sources[k][0])}</a>`).join(' · ')}</details>`;
+   inspector.querySelector('.inspector-close').addEventListener('click',closePreview);return;
+  }
   inspector.hidden=!selected;
   if(!selected){inspector.replaceChildren();return;}
   const r=byId.get(selected),isDojo=r.id===dojo.id;
@@ -145,18 +179,25 @@ function mount(root,options={}){
     `<p class="inspector-prerequisite">${e(r.summary)}</p>${r.note?`<p class="inspector-caution">${e(r.note)}</p>`:''}<a class="inspector-secondary" href="${link(r)}">開啟拉蘭城局部圖 ${icon('arrow')}</a>`);
   inspector.querySelector('.inspector-close').addEventListener('click',closePreview);
  }
- function rememberPreview(){history.replaceState({...history.state,ls2MapSelection:selected},'');}
+ function rememberPreview(){
+  const state={...history.state,ls2MapSelection:selected};
+  if(!field){history.replaceState(state,'');return;}
+  const [path,query]=location.hash.split('?'),params=new URLSearchParams(query);
+  if(fieldSelected)params.set('mark',fieldSelected);else params.delete('mark');
+  history.replaceState(state,'',path+(params.size?'?'+params:''));
+ }
  function openPreview(r){
-  selected=focus=r.id;rememberPreview();redraw();drawPreview();
+  fieldSelected=null;selected=focus=r.id;rememberPreview();redraw();drawPreview();
   inspector.querySelector('h2').focus({preventScroll:true});
   if(matchMedia('(max-width: 900px)').matches)inspector.scrollIntoView({block:'nearest'});
  }
  function closePreview(){
+  if(fieldSelected){const id=fieldSelected;fieldSelected=null;rememberPreview();updateDirectory();drawPreview();(fieldHost.querySelector('[data-field="'+CSS.escape(id)+'"]')??stage).focus({preventScroll:true});return;}
   if(!selected)return;
   const id=selected;selected=focus=null;rememberPreview();redraw();drawPreview();
   (buttonFor(id)??stage).focus({preventScroll:false});
  }
- root.addEventListener('keydown',event=>{if(event.key==='Escape'&&selected){event.preventDefault();event.stopPropagation();closePreview();}});
+ root.addEventListener('keydown',event=>{if(event.key==='Escape'&&(selected||fieldSelected)){event.preventDefault();event.stopPropagation();closePreview();}});
  const actions={in:()=>zoomAt(1.4),out:()=>zoomAt(1/1.4),reset,left:()=>{cx-=width*.22/(fit*zoom);redraw();},right:()=>{cx+=width*.22/(fit*zoom);redraw();},up:()=>{cy-=height*.22/(fit*zoom);redraw();},down:()=>{cy+=height*.22/(fit*zoom);redraw();}};
  root.querySelectorAll('[data-map-action]').forEach(b=>b.addEventListener('click',actions[b.dataset.mapAction]));
  stage.addEventListener('keydown',event=>{if(event.target!==stage)return;const name={'+':'in','=':'in','-':'out','0':'reset',Home:'reset',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[event.key];if(name){event.preventDefault();actions[name]();}});
@@ -168,7 +209,7 @@ function mount(root,options={}){
   if(zoomAt(Math.exp(clamp(-pixels*.002,-.45,.45)),event.clientX-b.left,event.clientY-b.top,true))event.preventDefault();
  },{passive:false});
  const pointers=new Map();let pinch=null;
- stage.addEventListener('pointerdown',event=>{if(event.button!==0&&event.pointerType==='mouse')return;dragged=false;pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(!event.target.closest('a,button'))stage.setPointerCapture(event.pointerId);});
+ stage.addEventListener('pointerdown',event=>{if(event.button!==0&&event.pointerType==='mouse')return;dragged=false;pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(!event.target.closest('a,button,[data-anchor-field]'))stage.setPointerCapture(event.pointerId);});
  stage.addEventListener('pointermove',event=>{
   const before=pointers.get(event.pointerId);if(!before)return;const now={x:event.clientX,y:event.clientY};pointers.set(event.pointerId,now);
   if(pointers.size===2){const [a,b]=[...pointers.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){const bounds=stage.getBoundingClientRect();zoomAt(distance/pinch,(a.x+b.x)/2-bounds.left,(a.y+b.y)/2-bounds.top);}pinch=distance;dragged=true;return;}
@@ -179,20 +220,32 @@ function mount(root,options={}){
  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);stage.addEventListener('lostpointercapture',end);
  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
  stage.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();dragged=false;}},true);
+ let updateDirectory;
+ function openField(m,center=false){
+  selected=focus=null;fieldSelected=m.id;rememberPreview();if(center){[cx,cy]=project(asset,m.xy);}
+  updateDirectory();drawPreview();inspector.querySelector('h2').focus({preventScroll:true});if(matchMedia('(max-width:900px)').matches)inspector.scrollIntoView({block:'nearest'});
+ }
+ fieldHost?.addEventListener('click',ev=>{const b=ev.target.closest('[data-field],[data-anchor-field]');if(b)openField(fieldAll.find(m=>m.id===(b.dataset.field??b.dataset.anchorField)));});
  if(!place){
   const input=root.querySelector('#world-q'),select=root.querySelector('#world-kind'),ul=root.querySelector('.world-place-list ul');
   const normal=s=>s.normalize('NFKC').toLowerCase().replace(/[\s,，、·-]/g,'');
   function update(){
-   const n=normal(q);filtered=all.filter(r=>(!kind||type(r)===kind)&&(!n||normal([r.title,title(r),...r.aliases??[],r.xy.join(',')].join(' ')).includes(n)));
-   root.querySelector('.world-count').textContent=filtered.length+' 個';
-   ul.innerHTML=filtered.map(r=>`<li><a href="${link(r)}">${icon(typeIcon[type(r)])}<span><strong>${e(title(r))}</strong><small>${typeName[type(r)]}${r.status==='conflict'?' · 座標待核':''}</small></span>${icon('arrow')}</a><button type="button" data-locate="${r.id}" aria-label="在大地圖定位${e(r.title)}" title="在大地圖定位">${icon('target')}</button></li>`).join('')||'<li class="world-empty">搵唔到；試下別名或移除篩選。</li>';
+   const n=normal(q);filtered=layer==='all'?all.filter(r=>(!kind||type(r)===kind)&&(!n||normal([r.title,title(r),...r.aliases??[],r.xy.join(',')].join(' ')).includes(n))):[];
+   fieldRows=kind?[]:fieldAll.filter(m=>(n?normal([m.name,m.aliases,m.xy.join(',')].join(' ')).includes(n):layer!=='all'||m.overview||m.id===fieldSelected));
+   root.querySelector('.world-count').textContent=(filtered.length+fieldRows.length)+' 個';
+   const markList=fieldRows.map(m=>`<li><a data-field-row="${m.id}" href="${field.href(region,m.layer,m.id)}">${icon(m.icon)}<span><strong>${e(m.name)}</strong><small>${e(m.tag)}</small></span>${icon('target')}</a></li>`).join('');
+   ul.innerHTML=markList+filtered.map(r=>`<li><a href="${link(r)}">${icon(typeIcon[type(r)])}<span><strong>${e(title(r))}</strong><small>${typeName[type(r)]}${r.status==='conflict'?' · 座標待核':''}</small></span>${icon('arrow')}</a><button type="button" data-locate="${r.id}" aria-label="在大地圖定位${e(r.title)}" title="在大地圖定位">${icon('target')}</button></li>`).join('')||'<li class="world-empty">找不到符合條件的地點。請嘗試其他名稱或清除篩選。</li>';
    ul.querySelectorAll('[data-locate]').forEach(b=>b.addEventListener('click',()=>locate(byId.get(b.dataset.locate))));redraw();
   }
-  input.addEventListener('input',()=>{q=input.value;update();});select.addEventListener('change',()=>{kind=select.value;update();});
-  root.querySelector('.world-find').addEventListener('submit',event=>{event.preventDefault();if(filtered.length)locate(filtered[0]);});update();
+  updateDirectory=update;
+  ul.addEventListener('click',ev=>{const a=ev.target.closest('[data-field-row]');if(a&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();openField(fieldRows.find(m=>m.id===a.dataset.fieldRow),true);}});
+  const clearField=()=>{if(fieldSelected){fieldSelected=null;rememberPreview();drawPreview();}};
+  input.addEventListener('input',()=>{q=input.value;clearField();update();});select.addEventListener('change',()=>{kind=select.value;clearField();update();});
+  root.querySelector('.world-find').addEventListener('submit',event=>{event.preventDefault();if(fieldRows.length)openField(fieldRows[0],true);else if(filtered.length)locate(filtered[0]);});update();
  }
  const observer=new ResizeObserver(resize);observer.observe(stage);resize();
- if(focus&&!place&&byId.get(focus)?.region===region&&(!prior||(options.focus&&!options.keepView&&canPreview(focus))))locate(byId.get(focus),false);
+ if(fieldSelected){const m=fieldAll.find(m=>m.id===fieldSelected),[x,y]=project(asset,m.xy),t=transform();if(x*t.scale+t.tx<18||x*t.scale+t.tx>width-18||y*t.scale+t.ty<18||y*t.scale+t.ty>height-18){cx=x;cy=y;redraw();}}
+ if(!fieldSelected&&focus&&!place&&byId.get(focus)?.region===region&&(!prior||(options.focus&&!options.keepView&&canPreview(focus))))locate(byId.get(focus),false);
  drawPreview();
  return {destroy(){save();dead=true;observer.disconnect();cancelAnimationFrame(raf);pointers.clear();window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);},reset,project:xy=>project(asset,xy)};
 }

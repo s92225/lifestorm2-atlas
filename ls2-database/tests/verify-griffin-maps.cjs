@@ -63,7 +63,7 @@ for(const f of floors){
   }
   await viewer.locator('.pin[data-role=exit]').click();
   await nav(5);assert.equal(await viewer.locator('#next').isDisabled(),true);
-  assert.match(await viewer.locator('#guidance').innerText(),/落點未核對/);
+  assert.match(await viewer.locator('#guidance').innerText(),/抵達位置尚未確認/);
   await p.goBack();await nav(4);await checks(4,'terrain');
   assert.match(await p.locator('.breadcrumb [aria-current]').innerText(),/B4/);
   await viewer.getByRole('button',{name:'攻略原圖'}).click();await checks(4,'archive');await capture('griffin-b4-original');

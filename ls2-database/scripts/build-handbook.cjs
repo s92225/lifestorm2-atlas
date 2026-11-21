@@ -26,11 +26,13 @@ function exportMarkdown() {
   assert.equal(new Set(ids).size, ids.length);
   let md = `# LifeStorm 2《樂園》遊戲資料手冊
 
-整理日期：2026-11-16（香港）。整理自 [規劃 LifeStorm 2 資料整合站](codex://threads/01a1de05-17ae-7421-bda4-601d0299f534) 的研究及本機資料快照（資料整理版本 ${db.updated}，非遊戲版本）。不是逐字對話備份。只收錄有記錄的遊戲資訊；不包含誤附檔案、外掛或自動行走研究。
+本手冊以 2026 年 11 月 16 日的整理版本為基礎，列出原版遊戲的任務、裝備及地圖資料。該日期並非遊戲版本日期。
 
-**適用範圍：舊版資料，未作現行遊戲實測。**「已對照」指文獻、座標或地形互相對照，不代表實測通行。資產只供本機預覽；公開使用前需確認重刊授權。空白及未記錄不等於可通行、不存在或價格為零。
+**適用範圍：舊版資料，未作現行遊戲實測。**「已對照」指文獻、座標或地形互相對照，不代表實測通行。空白及未記錄不等於可通行、不存在或價格為零。
 
 ## 快覽：物品
+
+本章收錄 2026 年 11 月 16 日的資料。後續新增的公會委託、升階任務、勇者支線及賞金系統，請參閱[任務攻略查核](LifeStorm2-任務攻略查核.md)或[任務索引](atlas-preview.html#/quests)。
 
 ${table(['條目 ID', '名稱', '攻擊', '舊記價格', '販售記載', '地點 ID'], [[sword.id, sword.title, facts['攻擊'], facts['舊記價格'], sword.summary, sword.related[0]]])}
 
@@ -44,7 +46,7 @@ ${table(['地點 ID', '名稱', '主座標（東、南）', '前置條件', '地
 
 1. **冒險道場**：隆特尼亞地面 \`400.dat\` 的主落點為 (186, 166)，舊攻略另記 (187, 167) 及 (186, 168)；這些是同一入口區的不同讀數，室內圖號未確認。
 2. **地下迷宮**：取得太鼓判後再入同一地面入口。以下出入口均為地圖內東／南值，B1 東側紅線分四段，傳送間隔不可當連續走道。
-3. **前往拉蘭**：出初始島北面後，舊攻略記載可由赫普蘭葛村付 500 G 船費，或由古老的洋館走海底隧道。大陸地面出口 (529, 1304) 並非隧道內出口；拉蘭城中心與港口也是兩個落點。
+3. **前往拉蘭**：出初始島北面後，可在赫普蘭葛村支付 500 G 船費，或由古老的洋館走海底隧道。大陸地面出口 (529, 1304) 並非隧道內出口；拉蘭城中心與港口也是兩個落點。
 4. **升為冒險者**：往涅爾一帶找黃金魚人，(1185, 814) 只供參考，不是固定刷新格；取得光輝魚鱗，到拉蘭的輪迴之間交給神官。
 
 ${table(['路段', '圖號', '入口（東、南）', '出口（東、南）', '備註'], routeRows)}
@@ -53,7 +55,7 @@ ${table(['路段', '圖號', '入口（東、南）', '出口（東、南）', '
 
 ## 收錄範圍
 
-目前 ${ids.length} 個唯一條目。舊版分頁整合保留 68 筆人工整理記錄，並引入六類武器基本欄位和地點座標。${Object.keys(media.entries).length} 個條目有對應來源配圖，部分共用外觀，不當成獨特造型數量。
+本期手冊收錄 ${ids.length} 個唯一條目；現行網站另有新增內容。舊版分頁整合保留 68 筆人工整理記錄，並引入六類武器基本欄位和地點座標。${Object.keys(media.entries).length} 個條目有對應來源配圖，部分共用外觀，不當成獨特造型數量。
 
 ${table(['分類', '條目數', '待補'], Object.keys(db.types).map(kind => [db.types[kind].label, db.records.filter(r => r.kind === kind).length, db.gaps[kind]]))}
 
@@ -63,7 +65,7 @@ ${db.coverage.map(r => `- ${sr(r.id)}：${r.rows} 行 → ${r.ids.length} 個對
 
 ## 分類條目索引
 
-條目 ID 與本機網站一致。關聯名稱不等於掉落、販售或任務前置；只有原本記錄了用途的關係才標明用途。原表色階、DC 記錄、未標價與同名不同類武器均保留。
+條目 ID 與網站一致。關聯名稱不等於掉落、販售或任務前置；只有原本記錄了用途的關係才標明用途。原表色階、DC 記錄、未標價與同名不同類武器均保留。
 `;
   for (const [kind, type] of Object.entries(db.types)) {
     md += `\n### ${type.label}\n`;
@@ -100,7 +102,10 @@ ${db.coverage.map(r => `- ${sr(r.id)}：${r.rows} 行 → ${r.ids.length} 個對
 function parseRow(md, title, length) {
   const section = md.split(`\n## ${title}\n\n`)[1];
   assert.ok(section, `找不到 Markdown 區段：${title}`);
-  const cells = section.split('\n')[2].trim().slice(1,-1).split(/(?<!\\)\|/).map(x => x.trim().replaceAll('\\|','|').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
+  const lines = section.split('\n');
+  const header = lines.findIndex(line => line.startsWith('| '));
+  assert.ok(header >= 0 && /^\|\s*-{3}/.test(lines[header+1]??''), '缺少表頭：'+title);
+  const cells = lines[header+2].trim().slice(1,-1).split(/(?<!\\)\|/).map(x => x.trim().replaceAll('\\|','|').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'));
   assert.equal(cells.length, length, `Markdown 區段欄位數不同：${title}`);
   assert.ok(cells.every(Boolean), `Markdown 區段有空白欄位：${title}`);
   return cells;

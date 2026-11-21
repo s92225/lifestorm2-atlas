@@ -55,7 +55,7 @@
     'quest-letter':[['前置任務',['quest-mine']],['任務地點',['dicks-shop','laran']],['送出物品',['wife-letter']],['帶回物品',['nina-letter']]],
     'quest-adventurer':[['交付地點',['laran','reincarnation']],['尋找範圍',['nier']],['目標怪物',['gold-fish']],['需要交付',['scale']],['升階系統',['ranks']]],
     'quest-dojo':[['試煉地點',['dojo']],['通關後路線',['map-west1','quest-cross']],['道場寶箱相關',['small-blade']]],
-    'quest-cross':[['前置任務',['quest-dojo']],['地下迷宮入口',['map-west1']],['搭船路線',['port','laran']],['步行路線',['manor','map-sea']]],
+    'quest-cross':[['前置任務',['quest-dojo']],['地下迷宮入口',['map-west1']],['乘船路線',['port','laran']],['步行路線',['manor','map-sea']]],
     'ore':[['取得地點',['mine']],['用於任務',['quest-mine']],['交礦後解鎖購買',['barbaro-sword']]],
     'scale':[['掉落怪物',['gold-fish']],['用於任務',['quest-adventurer']],['交付地點',['reincarnation']]]
   };

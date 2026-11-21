@@ -66,8 +66,10 @@ for(const s of g.walking){
   assert.deepEqual(await red.evaluateAll(e=>e.map(x=>x.getAttribute('d'))),g.walking.map(s=>s.points.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')));
   assert.equal(await p.locator('.route-gap,[data-next-floor]').count(),0);
   assert.equal(await p.locator('#pins .pin').count(),2);
-  assert.match(await p.locator('#notice').innerText(),/對唔準嘅路段留白/);
-  assert.match(await p.locator('#map-context').innerText(),/1376、南 568／569/);
+  assert.match(await p.locator('#notice').innerText(),/無法對位的路段留白/);
+  assert.match(await p.locator('#map-context').innerText(),/南座標相差一格/);
+  const note=p.locator('#map-context details');assert.equal(await note.evaluate(el=>el.open),false);
+  await note.locator('summary').click();assert.match(await note.innerText(),/東 1376、南 568.*東 1376、南 569/);await note.locator('summary').click();
   await shot('govan-reader-desktop');
   await btn.press('Space');assert.equal(await red.first().isVisible(),false);
   await btn.press('Space');assert.equal(await red.first().isVisible(),true);

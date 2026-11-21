@@ -34,19 +34,43 @@
   const names={ATK:['sword','攻擊'],DEF:['shield','防禦'],HP:['heart','體力'],MP:['gem','魔法力'],STR:['target','力量']};
   return pairs.map(([,name,value])=>`<span class="stat" title="${names[name][1]} ${name} ${e(value)}" aria-label="${names[name][1]} ${name} ${e(value)}">${icon(names[name][0])}<span class="stat-code">${name}</span><b>${e(value)}</b></span>`).join('');
  }
+ function equipmentDetails(r,handbookItem){
+  const q=r.equipment,quick=r.id===handbookItem?.id;
+  const ability=quick?handbookItem.attack:q.stats??'未記錄',price=quick?handbookItem.price:q.price??'未記錄';
+  const localizedPrice=price==='非売品'?'非賣品':price;
+  const values=[[quick?'攻擊':'能力',ability==='無し'?'無':ability],[quick?'售價':'價格',localizedPrice]];
+  const originalFields=[['武器類型',q.family],['原表裝備色階',q.tier+' · '+q.tierOriginal],['原表價格',q.price??'未記錄'],['原表能力',q.stats??'未記錄'],...(r.facts??[])];
+  const compact=value=>String(value).replace(/\s/g,'');
+  const priceKey=value=>compact(value).replace(/非売品/g,'非賣品').replace(/(?<=\d),(?=\d{3}(?:,\d{3})*(?:\.\d+)?(?:[^\d,]|$))/g,'');
+  const statCodes={攻擊:'ATK',防禦:'DEF',體力:'HP',魔法力:'MP',力量:'STR',ATK:'ATK',DEF:'DEF',HP:'HP',MP:'MP',STR:'STR'};
+  const abilityTokens=new Set([...String(ability).matchAll(/\b(ATK|DEF|HP|MP|STR)\s*([+\-±]?\d+(?:\.\d+)?|\+\?)(?=$|[\s,，])/g)].map(([,code,value])=>code+value));
+  const supplementary=[['原表能力',q.stats??'未記錄'],['原表價格',q.price??'未記錄'],...(r.facts??[])].filter(([label,value])=>{
+   if(['原表價格','舊記價格','舊記售價','價格','販售'].includes(label))return priceKey(value)!==priceKey(price);
+   if(['原表能力','能力'].includes(label))return compact(value)!==compact(ability);
+   const code=statCodes[label],pair=compact(value).match(/^(ATK|DEF|HP|MP|STR)([+\-±]?\d+(?:\.\d+)?|\+\?)$/);
+   return !code||!pair||pair[1]!==code||!abilityTokens.has(pair[0]);
+  });
+  const uncertain=[...new Set(supplementary.flatMap(([label,value])=>{
+   if(['原表價格','舊記價格','舊記售價','價格'].includes(label))return ['價格'];
+   if(label==='能力'||label==='原表能力')return ['能力值'];
+   if(statCodes[label]&&[...abilityTokens].some(t=>t.startsWith(statCodes[label])))return [label];
+   return [];
+  }))];
+  return {values,supplementary,originalFields,uncertain};
+ }
  function feature(r){
   const c=context(r);if(!c)return '';
   if(c.kind==='ground')return `<figure class="entry-figure ground-figure"><a class="enlarge-image place-map-link world-record-cta" href="#/maps/place-${r.id}" aria-label="在互動地圖查看${e(r.title)}地面入口周邊"><img class="ground-art" src="${e(c.src)}" width="${c.width}" height="${c.height}" alt="${e(r.title)}地面入口周邊，非室內圖" decoding="async"><span class="expand-mark">${icon('map')}開啟地圖 ${icon('arrow')}</span><span class="media-error" hidden>圖片未能載入，可開啟互動地圖重試。</span></a><figcaption>${e(c.caption)}</figcaption></figure>`;
   const picture=c.kind==='map'?routeSVG(c.route):`<img class="${c.kind==='sprite'?'pixel-art':'region-art'}" src="${e(c.src)}" alt="${e(c.kind==='sprite'?r.title+'原網站配圖':'隆特尼亞區域圖')}" ${c.width?`width="${c.width}" height="${c.height}"`:''}>`;
   return `<figure class="entry-figure ${c.kind}-figure"><button class="enlarge-image" data-media="${r.id}" type="button" aria-label="放大${e(r.title)}圖片">${picture}<span class="expand-mark">${icon('expand')}</span><span class="media-error" hidden>圖片未能載入</span></button><figcaption>${e(c.caption)}</figcaption></figure>`;
  }
- window.LS2Visuals={categoryIcon,thumbnail,stats,feature,context,routeSVG,weaponIcons};
+ window.LS2Visuals={categoryIcon,thumbnail,stats,equipmentDetails,feature,context,routeSVG,weaponIcons};
  const dialog=document.getElementById('image-dialog'),close=document.getElementById('close-image');let returnTo=null;
  document.addEventListener('click',event=>{
   const trigger=event.target.closest('[data-media]');if(!trigger)return;
   const r=db.records.find(r=>r.id===trigger.dataset.media),c=r&&context(r);if(!c)return;
   returnTo=trigger;document.getElementById('image-dialog-title').textContent=r.title;
-  document.getElementById('image-dialog-body').innerHTML=`<div class="lightbox-picture ${c.kind}">${c.kind==='map'?routeSVG(c.route):`<img src="${e(c.src)}" width="${c.width}" height="${c.height}" alt="${e(c.caption+'：'+r.title)}">`}<p class="media-error" hidden>圖片未能載入，條目資料仍可查閱。</p></div><p class="lightbox-caption">${e(c.caption)}</p>${c.source?`<details class="reference-disclosure image-reference"><summary>圖片來源與備註</summary><div class="reference-body"><a class="image-source" href="${e(c.source)}" target="_blank" rel="noopener noreferrer">配圖來源：${e(r.art.source==='gem-art'?'幻殺傭兵團':'風之樂園')} ${icon('external')}</a><p class="lightbox-note">原表有外觀共用情況；圖片不代表現行遊戲實測。公開重刊授權待確認。</p></div></details>`:''}`;
+  document.getElementById('image-dialog-body').innerHTML=`<div class="lightbox-picture ${c.kind}">${c.kind==='map'?routeSVG(c.route):`<img src="${e(c.src)}" width="${c.width}" height="${c.height}" alt="${e(c.caption+'：'+r.title)}">`}<p class="media-error" hidden>圖片未能載入，條目資料仍可查閱。</p></div><p class="lightbox-caption">${e(c.caption)}</p>${c.source?`<details class="reference-disclosure image-reference"><summary>圖片來源與備註</summary><div class="reference-body"><a class="image-source" href="${e(c.source)}" target="_blank" rel="noopener noreferrer">配圖來源：${e(db.sources[r.art?.source]?.name??'原圖頁面')} ${icon('external')}</a><p class="lightbox-note">部分物品共用外觀。圖片版權屬原權利人所有。</p></div></details>`:''}`;
   dialog.showModal();close.focus();
  });
  close.addEventListener('click',()=>dialog.close());

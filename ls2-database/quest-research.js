@@ -1,0 +1,156 @@
+'use strict';
+(() => {
+ const db=window.LS2, base='https://omega.idv.tw/gif/LIFESTORM2/';
+ const pages={
+  'dock-guild':['遊戲碼頭｜葛莉尼亞任務大全','小秉記錄的公會委託、交付及報酬','ls2-mickis/lsdata/lsmission2.html'],
+  'guild-kimo':['幻殺傭兵團｜任務解迷','玩家攻略，包括任務日夜、入口讀數及部分掉落','ls22kimo/no10.htm'],
+  'guild-hk':['沙威馬香港｜任務攻略','包含日文名音譯；與風之樂園部分段落接近','ls2hk/event/event.html'],
+  'wind-grave':['風之樂園｜墓地調查','墓地入口、夜間條件及地下二樓密門','lifestorm2.tw.to/003/003b-2.html'],
+  'wind-dragon':['風之樂園｜龍退治','龍森林位置及日夜岔路記錄','lifestorm2.tw.to/003/003b-3.html'],
+  'wind-kelly':['風之樂園｜拯救凱黎','村口、地下傳送及報酬','lifestorm2.tw.to/003/003b-4.html'],
+  'dock-ranks':['遊戲碼頭｜羽化轉職','砂時鐘、十九人及黑白島兩條進階路線','ls2-mickis/lsdata/lsturning1.html'],
+  'kimo-ranks':['幻殺傭兵團｜轉職晉階','技能師日夜表及黑之島舊攻略','ls22kimo/no9.htm'],
+  'kimo-brave':['幻殺傭兵團｜勇者任務','勇者階級前置、轉移徽章及追跡篇條件','ls22kimo/no11.htm'],
+  'wind-ranks':['風之樂園｜十九人技','遊戲時間、技能選擇及各地技能師','lifestorm2.tw.to/003/003c-2.html'],
+  'soul-brave':['天魂｜勇者攻略','追跡、救出及討伐開首；尾段未寫完','ls2_soul/brave_man.htm'],
+  'wing-brave':['精靈聯盟｜勇者任務','死神三篇、物品交接及稱號','ls2_wingchord/task.html'],
+  'wind-bounty':['風之樂園｜賞金獵人事件','兌換處及各目標可選的賞金','lifestorm2.tw.to/003/003b-18.html']
+ };
+ for(const [id,[name,note,path]] of Object.entries(pages))db.sources[id]={name,note,url:base+path};
+ const index=new Map(db.records.map(r=>[r.id,r]));
+ const add=(id,title,tag,summary,steps,sources,extra={})=>{
+  const r={id,title,kind:'quest',region:'grenia',tag,summary,steps,sources,related:[],depth:'curated',status:'archive',...extra};
+  db.records.push(r);index.set(id,r);return r;
+ };
+ const guild='公會委託',rank='升階',reaper='死神主線',errand='初始島差事';
+ const dock='dock-guild',kimo='guild-kimo',hk='guild-hk',wing='wing-brave',soul='soul-brave';
+ const guildStart='去拉蘭酒館的冒險者公會接委託。',guildReturn='返回公會尋找威特領賞。';
+ const fee=amount=>[['舊版酬金',amount+' G']];
+ for(const id of ['quest-dojo','quest-cross'])index.get(id).tag='初始島入門';
+ for(const id of ['quest-shop','quest-mine','quest-letter'])index.get(id).tag='迪克一家';
+ index.get('quest-adventurer').tag=rank;
+ Object.assign(index.get('quest-kelly'),{tag:guild,status:'disputed',aliases:['解救凱利','拯救凱黎','救出KAIRI','GURANURA'],
+  summary:'由拉蘭接委託，到凱利村地下擊敗海龍，再返回公會。酬金未確認，舊版金額分別為 2,000 G 和 3,000 G。',
+  steps:[guildStart,'進入凱利村，經村內傳送點進入地下層。','打倒海龍葛啦努啦，再返回拉蘭交差。'],
+  related:['laran','kelly','boss-kelly'],sources:['wind','title',dock,hk,'wind-kelly',kimo],
+  accounts:[[dock,'村口 (320,1390)；酬金 2,000 G。'],['wind-kelly','村口 (320,1391)；酬金 3,000 G。'],[kimo,'酬金 2,000 G；村內進入地下層的位置記作 (47,46)。村外另記 (319,1188)，與另外兩份的座標不符。']]});
+ add('quest-grave','墓地調查',guild,'夜間入拉蘭西面墓地，調查 B2 密門，擊敗狂術者滅恩。',[guildStart,'夜間進入墓地，前往地下二樓，面向牆壁調查密門。','進入房間與滅恩交談，獲勝後返回公會。'],[dock,kimo,'wind-grave','title'],{
+  aliases:['狂術者滅恩','MENDEI'],facts:fee('3,000'),related:['laran','boss-mendei'],status:'disputed',
+  accounts:[['wind-grave','地面 (424,1187)；B2 門 (14,1)。'],[dock,'地面 (425,1189)；B2 調查位置 (14,2)。'],[kimo,'地面 (424,1188)；B2 調查位置 (14,2)。']]});
+ add('quest-dragon','擊退魔龍',guild,'去威斯塔村附近的龍森林；龍與寶箱會隨日夜換邊。',[guildStart,'由森林入口進入龍洞。龍與寶箱在不同岔路，日、夜各走哪一側尚未確定。','打倒魔龍後會傳送回地面。',guildReturn],[dock,kimo,'wind-dragon','title'],{
+  aliases:['龍退治','魔龍擊退'],facts:fee('3,000'),related:['laran','vester'],status:'disputed',
+  accounts:[[dock,'石中劍 (712,897)。洞內日間向右尋找龍，夜間向左。'],[kimo,'石中劍 (711,898)；左右方向與遊戲碼頭一致。'],['wind-dragon','龍森林記作 (713,985)，用上、下而非左、右描述岔路。未證實是同一視角或同一落點。']]});
+ add('quest-goblin','擊退葛布林',guild,'入葛布林村尋找中央屋的首領，不設擊倒普通怪物的數量要求。',[guildStart,'去凱利村以西的葛布林山寨，沿村內通道到中央房間。','擊敗綠色首領，返回公會領賞。'],[dock,kimo,hk,'title'],{
+  aliases:['小惡鬼退治','葛布林王','GOHUBU'],facts:[...fee('1,500'),['舊版首領掉落物','大馬士革鋼刃斧；並非公會發的賞金。']],related:['kelly','weapon-axe-18abb1b02d'],
+  accounts:[[dock,'山寨記作 (195,1120)。'],[kimo,'山寨記作 (195,1122)。']]});
+ add('quest-bandits','盜賊討伐',guild,'委託目標是拉蘭東面橋上的盜賊頭目。',[guildStart,'去拉蘭東面的橋，進入事件後尋找頭目交戰。',guildReturn],[dock,kimo,'title'],{
+  aliases:['擊退盜賊','盜賊事件'],facts:fee('1,000'),related:['laran'],
+  accounts:[[dock,'橋畔 (1002,1159)。'],[kimo,'橋畔 (1001,1158)。']]});
+ add('quest-relic','秘寶探索',guild,'去密林遺跡取得石像；探索費及秘寶酬金是兩筆。',[guildStart,'深入遺跡，打倒大護柱，經後方通道到寶箱房。','打開金色寶箱取得石像，返回公會與威特、邦妮交談。'],[dock,kimo,hk,'title'],{
+  aliases:['寶物探索','大護柱烏克奴伊','UGUNUI'],facts:[['探索費','2,000 G'],['秘寶酬金','5,000 G']],related:['wind-grenia-1321-835','laran'],status:'disputed',
+  accounts:[[dock,'記錄侯村附近入口 (1321,835)。'],[kimo,'另一篇寫經 (1256,876) 去入口 (1452,801)。沒有證據指兩者是同一扇門。']]});
+ add('quest-missing','找人',guild,'夜探宅第、取得牢房鑰匙，再護送 KOCHA 離開。',[guildStart,'前往 SAISU 的 FUANINYO 宅第 (329,877) 見屋主。夜間到屋內窗邊 (10,23) 聽對話。','去空屋 (301,892) 尋找 BAROKEN，事件完成後返回宅第擊敗 FUANINYO；調查後取得鑰匙。','開牢房救 KOCHA，經地下一樓的門 (29,5) 及房內密道 (18,7) 離開，途中保護他。'],[hk],{
+  status:'partial',aliases:['尋人','KOCHA','FUANINYO'],facts:fee('3,000'),related:['sais','laran'],note:'其他版本的人名及任務條件尚未核實。'});
+ add('quest-heirloom','家寶探索',guild,'憑信件及委託狀追查家寶，將斗篷交回原主。並非密林的石像任務。',[guildStart,'到 ZAIBA 家中 (705,1217) 取得識別證，調查酒桶取得信件。','去凱利以北尋找 FUEIN 取得據點鑰匙，再到地下道以東 (269,1009) 的盜賊據點，擊敗 DORAIGA 取得團長室鑰匙。','將信給 BAIN 換委託狀，交給 URU 換斗篷，最後將斗篷交還給 ZAIBA。'],[hk],{
+  status:'partial',aliases:['ZAIBA','URU','斗篷委託'],facts:[['成功酬金','2,000 G'],['失敗酬金','500 G（失敗條件未確認）']],related:['kelly','laran'],note:'能否重新接取任務尚未確認。'});
+ add('quest-delivery','初始島送貨',errand,'在村內配達櫃檯領一件貨，再送往指定村莊。',['到出發村尋找配達櫃檯；每次只能領取一件貨物，無須墊支。','確認目的地後，將貨送到指定村莊。'],['beginner'],{
+  region:'londinia',aliases:['配達','打工送貨'],facts:[['玩家舊記','按村落距離，大約 40–80 G；並非固定報酬。']],related:['quest-villager']});
+ add('quest-villager','護送村民',errand,'村內走動的 NPC 可能會請玩家帶路，不經配達櫃檯接單。',['與村內行走的 NPC 交談，記錄對方想去的村。','帶領他去指定村落完成護送。'],['beginner'],{
+  region:'londinia',aliases:['帶路','護送 NPC'],facts:[['玩家舊記','約 40 G；未有逐村價目。']],related:['quest-delivery']});
+ add('quest-explorer','升階：冒險者 → 探險家',rank,'領取砂時鐘後，須在遊戲內七日內拜訪十九位技能師。最後拜訪的導師決定新技能。',['先到拉蘭王宮內尋找二轉神官，領取砂時鐘。','在遊戲內七日之內拜訪十九位技能師，用砂時鐘查人數及剩餘時間。','將想學的第四個技能留到最後；例如弓術老師只在日間出現。'],['dock-ranks','kimo-ranks','wind-ranks'],{
+  region:'between',aliases:['二轉','19人技','十九人技','計時沙','砂時鐘','沙時鐘','沙鐘','砂鐘','二轉建議路線'],facts:[['限期','遊戲內七日，並非現實七日。']],related:['quest-adventurer','sand-clock','quest-hero','ranks'],
+  accounts:[['dock-ranks','武鬥家嚴爪：魯波依 (133,311)。'],['wind-ranks','同一技能師記作 (123,311)。'],['kimo-ranks','日間記作 (122,315)，夜間不在。完整十九人日夜表見這份來源。']]});
+ add('quest-hero','升階：探險家 → 勇者',rank,'擊敗黑島或白島其中一位支配者後，返回王宮即可升階，無須完成兩條路線。',['黑島線：由法修拉洞窟過守衛，夜間入時空門。經黑之神殿、黑之塔去黑之間打闇之支配者。','白島線：經葛樊山脈通道，日間入時空門。由白島地下道轉往白之塔，在白之間打光之支配者。','完成其中一線後，返回拉蘭王宮與國王交談升階。'],['dock-ranks','kimo-ranks','title'],{
+  region:'between',aliases:['三轉','黑之島','白之島'],related:['quest-explorer','space-gem','ranks','quest-reaper-trail'],
+  accounts:[['dock-ranks','黑島戒指記作 ATK +100、DEF +100。'],['kimo-ranks','同名戒指記作 ATK +100、DEF −100。防禦值未定，不覆寫裝備原表。']]});
+ add('quest-warp-escort','護送歐耳龍・瓦普','勇者支線','將賽雷特地下神殿的老人帶到 B10 魔法陣，取得轉移之紋章。',['到賽雷特一側地下道，經 B1 樓梯上去尋找歐耳龍・瓦普。','答應護送時逐層往下走，保持近距離，並留意他的生命值及中毒狀態。','護送到 B10 魔法陣，再取得轉移之紋章。紋章的用途另見道具條目。'],[wing,'archive-emblem','items'],{
+  region:'between',map:'temple-b1',aliases:['轉移徽章任務','轉移紋章任務'],related:['transfer-emblem','quest-hero'],facts:[['適用階級','勇者。']],
+  accounts:[[wing,'B1 尋找樓梯的位置記作 (26,93)。'],['archive-emblem','論壇導航點是 (26,92) 附近，不視為 NPC 精確站位。']]});
+ add('quest-reaper-trail','死神任務：追跡篇',reaper,'取得龍、鷲兩證及隱藏道路鑰匙，夜間入拉蘭王宮揭穿假王。',['在賽雷特皇樹下挑戰鬥龍門，過五場試煉取龍之證；再經海底洞窟去鬥鷲門，取得鷲之證。','在拉蘭買卡修拉水，日間到大迷路交給王宮建築師，換隱藏道路鑰匙。','夜間由王宮後方地下道入夜之拉蘭，帶兩證過結界，到寢室與假王交戰。'],[wing,soul,'title'],{
+  region:'between',aliases:['死神追蹤篇','夜之拉蘭','鬥鷲證'],facts:[['舊版獎勵','死神之袍']],related:['laran','quest-hero','quest-reaper-rescue'],
+  accounts:[[wing,'完成稱號寫作「惡魔追跡者」。'],['title','稱號表寫作「惡魔追蹤者」。']]});
+ add('quest-reaper-rescue','死神任務：救國篇',reaper,'用涅姆塔草打開欺騙神殿結界，在地牢接走真正的拉蘭王。',['追跡篇後，去拉蘭北面救國總部取得介紹狀，交給魔女。','去沙漠探索之門尋找占卜師取得魔法羽毛，再過冰原結界，向雪之占卜師取魔道書。將書交回魔女換涅姆塔草。','帶草去地下都市依克席翁 (55,20) 入欺騙神殿。擊敗沙蒙後取鑰匙，到地牢護送國王離開。'],[wing,soul,'items','title'],{
+  region:'between',aliases:['死神救出篇','救出國王','欺騙神殿'],facts:[['完成稱號','討伐惡魔者']],related:['quest-reaper-trail','quest-reaper-finale','laran'],status:'disputed',
+  accounts:[[wing,'護送獎勵記作「轉移之腕輪」。'],[soul,'救出篇結尾記作「轉移之指輪」。'],['items','天魂自己的道具表亦用「轉移之腕輪」。不同賽雷特護送任務的轉移之紋章。']]});
+ add('quest-reaper-finale','死神任務：討伐篇',reaper,'救出國王後去尼斯島，開四道閘，擊敗幕後的魔導師。',['返回救國總部向國王取申請狀，帶往地下都市海賊據點換約束狀。','經奇米特村密道去港口上船，清除船底的死神後到尼斯島。','去古老小屋尋找地、水、火三把鑰匙。進入地下洞窟，擊敗白龍取得風之鑰；魔法陣去向受時間影響。','通過魔法陣後先打沙蒙，再打魔導師波爾多塞克。返回王宮向國王報告，後與凱爾索恩交談領賞。'],[wing,soul,'items','title'],{
+  region:'between',aliases:['救國之英雄','尼斯島','波爾多塞克'],facts:[['完成稱號','救國之英雄'],['另記獎勵','祝福的戒指或復活的戒指；舊文未交代分配條件。']],related:['quest-reaper-rescue','laran'],
+  note:'尼斯島後半段的步行路線尚未核實。'});
+ add('bounty-exchange','通緝犯懸賞','賞金','在拉蘭以通緝犯的魂換賞金，金錢及其他獎品是選項，並非全部一併取得。',[],['wind-bounty','title','gems'],{
+  kind:'system',aliases:['賞金獵人','賞金首','兌幣處'],related:['laran','metal-gem','evil-gem','inteli-gem'],
+  facts:[['舊版兌換處','拉蘭 (737,1255)'],['50,000 G 選項','蘭迪；亦可選擇皇樹之葉。'],['100,000 G 選項','雷冥帝霸、拉比特法特、奈依特枚亞。'],['150,000 G 選項','卡拉米迪、裘邦、極威。'],['賞金獵人稱號','交魂 10 次及 50 次各可獲得一個稱號。']],
+  note:'第八號目標「黃泉之子怨冥」的出沒地點及賞金未確認。'});
+ add('boss-kelly','海龍葛啦努啦','任務首領','凱利村地下的任務首領；擊敗後回公會領賞，勿與龍森林的魔龍混淆。',[],[dock,kimo,hk],{
+  kind:'monster',aliases:['GURANURA'],related:['quest-kelly','kelly'],facts:[['出沒','凱利村地下'],['掉落','掉落物未確認；公會酬金並非首領掉落。']]});
+ add('boss-mendei','狂術者滅恩','任務首領','夜間墓地調查的對手，在地下二樓密門後面；能夠吸血。',[],[dock,kimo,'wind-grave'],{
+  kind:'monster',aliases:['MENDEI'],related:['quest-grave'],facts:[['舊版掉落物','白階魔法袍，掉落率未確認。']]});
+ const clock=index.get('sand-clock');
+ clock.sources=[...new Set([...clock.sources,'dock-ranks','kimo-ranks'])];clock.status='archive';
+ clock.summary='二轉由拉蘭王宮神官交給玩家，用於追蹤十九位技能師的拜訪進度。';
+ clock.note='限期是遊戲內時間。各技能師可能只在特定時段出現。';clock.related.push('quest-explorer');
+ const trail=index.get('quest-reaper-trail');trail.sources.push('kimo-brave');trail.facts.unshift(['前置階級','勇者。']);
+ // One named roster rather than nineteen duplicate quest entries. These are one guide's readings.
+ index.get('quest-explorer').mentors=[
+  ['吐火使','貝迪・巴比','北哈布 (1264,316)','日人形、夜龍形'],
+  ['魔法師','貝迪・多爾','初始島 (129,55)','日魂、夜現身'],
+  ['僧侶','伊・摩恩・斯','王都大聖堂 (790,1278)','日／夜'],
+  ['百寶箱','南希・涅羅','王都北 (530,1007)','只限日間'],
+  ['閃避','伊拉・夫塔巴','賽斯 (344,895)','日／夜'],
+  ['識別','愛莉・莎菈','索尼爾 (684,407)','日／夜'],
+  ['千里眼','菲爾斯','王都西 (359,1307)','日／夜'],
+  ['對炎系魔法增強','鈴鈴','王都拍賣房屋處 (658,1255)','日／夜'],
+  ['對冰系魔法增強','斯諾恩・懷特','斯溫蒂洞窟三樓 (263,100)','日／夜'],
+  ['對雷系魔法增強','麗雷','王都北方大迷路 (867,1110)','日／夜'],
+  ['商人','凱達貝利','索尼爾城 (831,533)','日／夜'],
+  ['治療師','拉克尤恩','滅哈布 (1276,328)','只限日間'],
+  ['武鬥家','嚴爪','初始島 (122,315)','只限日間'],
+  ['劍術家','索特・馬斯塔','地下都市 (149,115)','日／夜'],
+  ['斧術家','A・吉貝克','密林附近 (1271,910)','日／夜'],
+  ['槍術家','利爾賽・拉薩','海賊之村 (125,1036)','只限日間'],
+  ['弓術家','歐雷・波鳥','王都附近 (1045,1284)','只限日間'],
+  ['魔杖','德・庫歐','伊迪拉神殿 (1045,572)','日／夜'],
+  ['巨大聲音','福特希摩','來往初始島的船上','日／夜']
+ ];
+ const effects={
+  'quest-adventurer':[
+   ['角色等級','交出光輝魚鱗並確認升階後，角色等級降至 Lv 15。其他版本是否相同，尚未確認。','novice','dock-ranks'],
+   ['能力值','各項能力值下降，個別項目的扣減點數未確認。','novice','dock-ranks'],
+   ['技能星數','已取得的技能星數不變，無須重新累積。','dock-ranks','control']
+  ],
+  'quest-explorer':[
+   ['技能','保留原有三項技能。第 19 站拜訪的技能師決定新增的第四項技能。','wind-ranks','kimo-ranks'],
+   ['等級與能力值','二轉是否降低等級、扣減能力值或改變原有技能星數，尚未確認。','wind-ranks','dock-ranks']
+  ],
+  'quest-hero':[
+   ['等級與能力值','三轉是否降低等級、扣減能力值或改變技能星數，尚未確認。','dock-ranks','kimo-ranks'],
+   ['稱號','黑、白兩島均可升為勇者。擊敗黑島支配者可獲「闇之繼承者」稱號；擊敗白島支配者則獲「光之繼承者」。','dock-ranks'],
+   ['回村能力','升階後與國王身後的魔女交談，可學會勇者言靈，傳送至最後一次記錄位置的長老身旁。','kimo-ranks','dock-ranks']
+  ]
+ };
+ for(const [id,rows] of Object.entries(effects)){
+  const record=index.get(id);
+  record.rankEffects=rows;
+  record.sources=[...new Set([...record.sources,...rows.flatMap(([, ,...sources])=>sources),'control'])];
+ }
+ index.get('quest-adventurer').status='disputed';
+ for(const r of index.values())if(r.accounts?.length&&r.status==='archive')r.status='disputed';
+ db.statuses.disputed='舊表有差異';
+ db.updated='2026-11-18';
+ db.gaps.quest='已整理初始島差事、拉蘭公會委託、三次升階及死神三篇；活動委託、版本限定條件及獎品機率仍待核。';
+ db.gaps.monster='已整理部分任務首領及已知掉落；未建立全怪物表或假定刷新點。';
+ db.gaps.system='已補入通緝犯賞金兌換；各版本懸賞、技能與限時活動仍有缺項。';
+ window.LS2QuestResearch={rankEffects(r,escape){
+  if(!r.rankEffects)return '';
+  const link=id=>{const s=db.sources[id];return `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.name)}</a>`;};
+  const first=r.id==='quest-adventurer';
+  const notes=`<details class="reference-disclosure"><summary>備註：升階數值與來源</summary><div class="reference-body">${first?`<p>${link('novice')}與${link('dock-ranks')}均記載一轉後等級降至 15 級。遊戲碼頭另指能力回到 15 級水平，不代表每項變成 15 點。</p>`:''}<p>${link('control')}將升階概括為等級、屬性減半，技能星數不變，但沒有指明轉數或版本。${first?'此處以一轉任務專篇的數值為準，不將其視為跨版本通則。':'未能據此判定本次升階的數值變化。'}</p><ul>${r.rankEffects.map(([label,,...sources])=>`<li>${escape(label)}：${sources.map(link).join(' · ')}</li>`).join('')}</ul></div></details>`;
+  return `<section class="rank-effects" aria-labelledby="rank-effects-title"><h2 id="rank-effects-title">升階後的角色變化</h2><dl>${r.rankEffects.map(([label,text])=>`<div><dt>${escape(label)}</dt><dd>${escape(text)}</dd></div>`).join('')}</dl>${notes}</section>`;
+ },roster(r,escape){
+  if(!r.mentors)return '';
+  const src=db.sources['kimo-ranks'];
+  return `<details class="reference-disclosure quest-roster"><summary>十九位技能師：地點及出現時段</summary><div class="reference-body"><p>時段整理自<a href="${escape(src.url)}" target="_blank" rel="noopener noreferrer">幻殺傭兵團的日夜表</a>。請將教授目標技能的導師留到最後，無須依照表格順序拜訪。</p><table><thead><tr><th scope="col">技能師</th><th scope="col">舊版位置</th><th scope="col">出現時段</th></tr></thead><tbody>${r.mentors.map(([skill,name,place,when])=>`<tr><th scope="row">${escape(skill)}<small>${escape(name)}</small></th><td>${escape(place)}</td><td>${escape(when)}</td></tr>`).join('')}</tbody></table></div></details>`;
+ },accounts(r,escape){
+  return r.accounts?.length?`<details class="reference-disclosure quest-accounts"><summary>備註：原始記錄差異</summary><div class="reference-body"><dl class="facts">${r.accounts.map(([key,value])=>{
+   const s=db.sources[key];return `<div><dt><a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.name)}</a></dt><dd>${escape(value)}</dd></div>`;
+  }).join('')}</dl></div></details>`:'';
+ }};
+})();

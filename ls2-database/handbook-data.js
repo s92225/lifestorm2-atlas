@@ -4,7 +4,7 @@ window.LS2Handbook = {
     "id": "long-sword",
     "attack": "ATK +32",
     "price": "1,000 G",
-    "vendorNote": "舊武器表記為拉蘭販售。",
+    "vendorNote": "可在拉蘭城購買。",
     "vendorId": "laran",
     "vendorRegion": "grenia",
     "vendorName": "拉蘭城"

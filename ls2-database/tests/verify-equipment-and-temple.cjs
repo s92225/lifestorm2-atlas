@@ -55,7 +55,7 @@ assert.equal(filters.fields({equipment:{price:'30,000 G',stats:'ATK +134'}}).att
   const errors=[],external=[];
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
   p.on('pageerror',e=>errors.push(e.stack));
-  p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith('http://127.0.0.1:8766/'))external.push(r.url());});
+  p.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==new URL(url).origin)external.push(r.url());});
   const layout=p.locator('#atlas-home'),equipment=p.locator('#equipment-filters'),rows=layout.locator('#records [data-entry]');
   const readRows=async()=>(await rows.evaluateAll(all=>all.map(a=>a.dataset.entry))).map(id=>byId.get(id));
   async function shot(name){
@@ -102,7 +102,7 @@ assert.equal(filters.fields({equipment:{price:'30,000 G',stats:'ATK +134'}}).att
   await p.goto(url+'#/maps/b2-west?from=londinia&place=manor');
   await p.locator('#map-id').getByText('1001.dat').waitFor();
   assert.ok(await p.locator('path.route-top').count()>0);
-  await p.getByRole('link',{name:/睇其他地圖/}).click();
+  await p.getByRole('link',{name:/查看其他地圖/}).click();
   await p.locator('.temple-grid a').first().waitFor();
   assert.equal(await p.locator('.temple-grid a').count(),10);
   assert.equal(await p.locator('.maps-grid a').count(),6);
@@ -112,7 +112,7 @@ assert.equal(filters.fields({equipment:{price:'30,000 G',stats:'ATK +134'}}).att
   const red=p.locator('#route-layer path.route-top'),toggle=p.getByRole('button',{name:'顯示對位紅線'});
   assert.equal(await map.getAttribute('href'),'assets/temple/1300.webp');
   assert.equal(await red.count(),4);
-  assert.match(await p.locator('#notice').innerText(),/黃線終點同文字攻略出口座標有出入/);
+  assert.match(await p.locator('#notice').innerText(),/黃線終點與出口座標不符/);
   await toggle.focus();await toggle.press('Space');
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');
   assert.equal(await red.first().isVisible(),false);
@@ -133,7 +133,7 @@ assert.equal(filters.fields({equipment:{price:'30,000 G',stats:'ATK +134'}}).att
   assert.equal(await atlas.getAttribute('data-map-layer'),'terrain');
   assert.equal(await map.getAttribute('href'),'assets/temple/1300.webp');
   assert.equal(await red.count(),4);
-  assert.match(await p.locator('#notice').innerText(),/缺格、遮住或對唔準/);
+  assert.match(await p.locator('#notice').innerText(),/缺格、受遮擋或無法對位/);
   await shot('temple-reader-desktop');
   await p.locator('#next').click();
   await p.waitForURL(u=>u.hash==='#/maps/temple-b2');

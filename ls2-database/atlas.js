@@ -78,8 +78,8 @@ if(layered){
     group.append(button);layerButtons.push(button);
   }
   root.querySelector('.map-bar').append(group);
-  byId('map-error').textContent='呢個圖層未能載入。可試另一個圖層，或者用下方來源查看舊攻略。';
-  root.querySelector('.sources p').textContent=floorViewer?'用舊攻略座標同圖上編號核對轉場。Reader 只重建備份地形，唔用嚟推測走法；未作現行版本實測。':`紅線按舊攻略${passage?'紅線':'黃線'}描繪，同 LS2Reader 備份地形對位；唔代表遊戲內實測可行。`;
+  byId('map-error').textContent='無法載入此圖層。請切換圖層，或開啟下方的原圖連結。';
+  root.querySelector('.sources p').textContent=floorViewer?'轉場依據原圖編號與座標核對；Reader 底圖僅用來顯示地形，未經現行版本實測。':`紅線標出原圖${passage?'紅線':'黃線'}與 LS2Reader 地形相符的路段，並非遊戲內實測路線。`;
 }
 
 for(const [index,item] of records.entries()) {
@@ -251,12 +251,12 @@ function applySurface(){
     root.dataset.mapLayer=layer;
     byId('notice').hidden=false;
     byId('notice').textContent=floorViewer
-      ?(layer==='archive'?(record.shared?'共用原圖保留其他樓層嘅編號；可撳標記只屬本層。':'編號保留原圖標法；圖上紫色地形唔係行走線。'):'Reader 底圖只顯示備份地形；空白唔代表可以通行。')
-      :passage?(layer==='archive'?'原圖保留舊攻略畫嘅紅線；地標可撳定位。':'山壁遮住或對唔準嘅路段留白。要睇整條舊線，切去攻略原圖。')
-      :((layer==='archive'?'黃線保留舊圖原貌。':hasVerifiedRoute?'缺格、遮住或對唔準嘅路段唔畫線。要睇完整黃線，可以切去攻略原圖。':'本層未有可顯示嘅對位紅線；Reader 空白唔代表可行。')
-         +(record.floor===1?' B1 黃線終點同文字攻略出口座標有出入，冇用紅線連接。':''));
+      ?(layer==='archive'?(record.shared?'共用原圖也顯示其他樓層的編號；只有本層的標記可供選取。':'編號與原圖一致。圖中的紫色區域是地形，不是步行路線。'):'Reader 底圖僅顯示地形；空白處不代表可以通行。')
+      :passage?(layer==='archive'?'原圖上的紅線表示行走方向。選取地標可查看位置。':'被山壁遮擋或無法對位的路段留白。完整紅線請見「攻略原圖」。')
+      :((layer==='archive'?'黃線保留舊圖原貌。':hasVerifiedRoute?'缺格、受遮擋或無法對位的路段留白。完整黃線請見「攻略原圖」。':'本層尚無可確認的路線。底圖上的空白處不代表可以通行。')
+         +(record.floor===1?' B1 黃線終點與出口座標不符，兩者之間的路線尚未確認。':''));
     const key=root.querySelector('.map-key span:first-child');
-    if(floorViewer)key.textContent=layer==='archive'?record.markLabel:'Reader 底圖・冇步行線';
+    if(floorViewer)key.textContent=layer==='archive'?record.markLabel:'Reader 底圖・無步行線';
     else {
       const copy=layer==='archive'?(passage?'原圖紅線':'原圖黃線'):hasVerifiedRoute?`已對位 ${verifiedSegments.length} 段・缺段留白`:'Reader 底圖・無對位路線';
       key.replaceChildren(...(layer==='archive'||hasVerifiedRoute?[make('i','key-route')]:[]),document.createTextNode(copy));

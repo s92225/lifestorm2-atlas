@@ -19,7 +19,7 @@ const noOverflow = async p => assert.ok(await p.evaluate(() => document.document
   execFileSync(process.execPath,[path.join(root,'scripts/build-handbook.cjs'),'--check']);
   const md=fs.readFileSync(path.join(root,'LifeStorm2-遊戲資料手冊.md'),'utf8');
   assert.match(md,/393 個唯一條目/);
-  assert.match(md,/01a1de05-17ae-7421-bda4-601d0299f534/);
+  assert.doesNotMatch(md,/codex:\/\//);
   assert.match(md,/\| 長劍 \| ATK \+32 \| 1,000 G \|/);
   assert.match(md,/\| 冒險道場 \| 186, 166 \|/);
   pass('手冊 Markdown 與網站快覽資料同步，保留整理來源');

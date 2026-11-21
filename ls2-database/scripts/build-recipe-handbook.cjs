@@ -13,13 +13,14 @@ const count=seq=>{
 const out=[
  '# LifeStorm 2｜魔法合成配方',
  '',
- '本機圖鑑資料。共 '+rc.count+' 招、'+Object.values(data.rows).reduce((a,n)=>a+n,0)+' 行來源觀察（沙威馬兩個鏡像同一份表，只計一次）。只整理合成欄位，不收錄舊攻略的說明正文。',
+ '本圖鑑收錄 '+rc.count+' 項原版魔法配方。數量指合成欄內所需的魔石，並非每次施法的消耗量。',
  '',
- '- 數量係合成欄使用嘅格數，唔等於每次施法消耗同數量魔石。',
- '- 逐格照原表左至右排列。'+link('recipe-controls')+'只記載正確排列會顯示招名，唔證明每個位置一定不可換。單格或全部同款無先後差別；舊操作說明提到選兩粒或以上，單石招的登錄方式仍待實測。',
- '- 雷神煙火同麻痺煙火在幾份舊表中用同一批魔石，但頭兩格次序相反，係舊表中可以直接核對嘅次序證據。',
- '- 魔石短碼由'+link('recipe-legend')+'核對。風之樂園、精靈聯盟、天魂憑相同法術圖號對齊，唔當成三次遊戲實測；幻殺、沙威馬以配方、MP 和法術名稱比對，少數有明確標明為疑似對應。',
- '- '+link('recipe-sauwima')+'同'+link('recipe-sauwima-tw')+'兩個頁面魔石配方一致，只當作一份資料。',
+ '由左至右放入魔石。部分法術使用相同的一組魔石，但次序不同，例如「雷神煙火」與「麻痺煙火」。單格配方沒有先後之分，登錄方法未確認。',
+ '',
+ '<details><summary>備註：核對方法與適用範圍</summary>','',
+ '共核對 '+Object.values(data.rows).reduce((a,n)=>a+n,0)+' 筆記錄。'+link('recipe-controls')+'指出排列正確後會顯示法術名稱，未逐項驗證所有排列。魔石短碼根據'+link('recipe-legend')+'核對。',
+ '',
+ '風之樂園、精靈聯盟及天魂的記錄按法術圖號配對，並非三次獨立實測。幻殺及沙威馬的記錄則按配方、MP 及法術名稱比對；有疑問的對應另作標示。'+link('recipe-sauwima')+'與'+link('recipe-sauwima-tw')+'的配方相同，僅計一次。','','</details>',
  '',
  '[開啟配方圖鑑](atlas-preview.html#type=recipe) · [13 粒魔石資料](LifeStorm2-魔石資料.md)',
  '',
@@ -29,13 +30,18 @@ for(const [group,groupName] of Object.entries(data.groups)){
  for(const r of rc.records.filter(x=>x.recipe.group===group)){
   const p=r.recipe;
   out.push('### ['+r.title+']('+ref(r.id)+')','');
+  const conflict=p.variants.length>1;
+  if(conflict)out.push(r.summary,'');
+  else {const gems=p.variants[0].gems;out.push('**'+gems.length+' 顆**（'+count(gems)+'）：'+gems.join(' → ')+'。','');}
+  out.push('魔法消耗：'+p.mps.join(' 或 ')+' MP'+(p.mps.length>1?'（確切數值未確認）。':'。'),'');
+  out.push('次序：'+(p.order==='evidence'?'前兩格對調後可組成 ['+rc.records.find(x=>x.recipe.number===p.orderPair).title+']('+ref('recipe-'+p.orderPair)+')。':p.order==='identical'?'只有一格或全部使用同款魔石，無須區分先後。':'請按所列次序放入；能否調換位置未確認。'),'');
+  out.push('<details><summary>備註：配方與來源</summary>','');
   if(p.note)out.push(p.note,'');
-  out.push('次序：'+(p.order==='evidence'?'舊表同組成、不同次序；對照 ['+rc.records.find(x=>x.recipe.number===p.orderPair).title+']('+ref('recipe-'+p.orderPair)+')。':p.order==='identical'?'單格或全部同款，無先後差別。':'原表列出排列，未證實可否調換。'),'');
   for(const v of p.variants){
-   out.push('- **'+v.gems.length+' 粒**（'+count(v.gems)+'）：'+v.gems.map((c,i)=>(i+1)+'. '+c).join(' → ')+'。');
-   out.push('  - '+v.observations.map(o=>link(o.source)+(o.label===r.title?'':'「'+o.label+'」')+' · '+o.mp+' MP').join('；'));
+   if(conflict)out.push('- **'+v.gems.length+' 顆**（'+count(v.gems)+'）：'+v.gems.join(' → ')+'。');
+   out.push((conflict?'  - ':'- ')+v.observations.map(o=>link(o.source)+(o.label===r.title?'':'「'+o.label+'」')+' · '+o.mp+' MP').join('；'));
   }
-  out.push('');
+  out.push('','</details>','');
  }
 }
 const output=path.resolve(__dirname,'../LifeStorm2-魔法合成配方.md'), content=out.join('\n');

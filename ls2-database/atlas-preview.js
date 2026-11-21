@@ -31,7 +31,7 @@
   r,
   title:normalize(r.title),
   aliases:(r.aliases??[]).map(normalize),
-  body:normalize([r.title,...(r.aliases??[]),r.tag,r.summary,db.regions[r.region],r.area,r.mapId,r.equipment?.stats,...(r.facts??[]).flat(),...(r.steps??[])].join(' ')),
+  body:normalize([r.title,...(r.aliases??[]),r.tag,r.summary,db.regions[r.region],r.area,r.mapId,r.equipment?.stats,...(r.facts??[]).flat(),...(r.mentors??[]).flat(),...(r.steps??[])].join(' ')),
   points:[r.xy,r.entrance,r.exit,...(r.stone?.coordinates??[]),...(r.variants??[]).map(o=>o.xy)].filter(Boolean)
  }));
  const pageSize = () => state.type==='gem'?15:12;
@@ -99,7 +99,7 @@
   const image=artFor(r), note=statText(r), href=stateHref(state,r.id);
   if(r.recipe||compact){
    const alternate=r.recipe?.variants.length>1;
-   const condition=alternate&&state.stone&&!r.recipe.variants.every(v=>v.gems.includes(state.stone.toUpperCase()))?'部分舊表用呢粒魔石':'舊表寫法有出入';
+   const condition=alternate&&state.stone&&!r.recipe.variants.every(v=>v.gems.includes(state.stone.toUpperCase()))?'只有部分配方使用此魔石':'配方尚有分歧';
    return `<a class="record spell-index-row${r.recipe?' recipe-card':''}${active?' selected':''}" href="${esc(href)}" data-entry="${esc(r.id)}" ${active?'aria-current="true"':''}>
     ${pictogram(r.recipe?spellArt(r):image,glyphFor(r),'index-icon')}
     <strong>${esc(r.title)}</strong>
@@ -114,19 +114,18 @@
  function equipmentTable(records){
   const field=(value,cls)=>`<td class="${cls}">${value}</td>`;
   return `<table class="equipment-table" aria-labelledby="browse-title">
-   <thead><tr><th scope="col">名稱</th><th scope="col">能力</th><th scope="col">原表價格</th><th scope="col">色階</th></tr></thead>
+   <thead><tr><th scope="col">名稱</th><th scope="col">能力</th><th scope="col">原表價格</th></tr></thead>
    <tbody>${records.map(r=>{
     const active=r.id===state.id, href=stateHref(state,r.id), eq=r.equipment;
     const price=ef.fields(r).price==='not-for-sale'?'非賣品':eq?.price??'—';
-    const ability=(eq?.stats??'—').split(/(\b[A-Z]{2,5}\s*[+-]\s*\d+\b)/u)
+    const ability=(eq?.stats==='無し'?'無':eq?.stats??'—').split(/(\b[A-Z]{2,5}\s*[+-]\s*\d+\b)/u)
      .map((part,i)=>i%2?`<span class="stat-token">${esc(part)}</span>`:esc(part)).join('');
     return `<tr${active?' class="is-selected"':''}>
      <th scope="row"><a class="equipment-link record${active?' selected':''}" href="${esc(href)}" data-entry="${esc(r.id)}" ${active?'aria-current="true"':''}>
-       ${pictogram(artFor(r),glyphFor(r),'table-icon')}<span class="table-name"><strong>${esc(r.title)}</strong><small>${esc(itemLabel(r))}</small></span>
+       ${pictogram(artFor(r),glyphFor(r),'table-icon')}<span class="table-name" data-name-tier="${palette[eq?.tier]??'none'}"><strong>${esc(r.title)}</strong><small>${esc(itemLabel(r))}${eq?.tier?' · '+esc(eq.tier):''}</small></span>
      </a></th>
      ${field(ability,'table-stat')}
      ${field(esc(price),'table-price')}
-     ${field(tier(r)||'—','table-tier')}
     </tr>`;
    }).join('')}</tbody>
   </table>`;
@@ -146,35 +145,46 @@
   const map=stone.map, mapURL=map?.route?'#/maps/'+map.route:map?.place&&world.places[map.place]?.hasGroundAtCoordinate?'#/maps/place-'+map.place:'';
   return `<section class="stone-section" aria-label="取得方法">
     <h3>取得方法</h3>
-    <dl class="stone-methods">${stone.methods.map(m=>`<div><dt>${esc(m.label)}</dt><dd>${esc(m.text)}<span class="stone-cite">來源：${attribution(m.refs)}</span></dd></div>`).join('')}</dl>
+    <dl class="stone-methods">${stone.methods.map(m=>`<div><dt>${esc(m.label)}</dt><dd>${esc(m.text)}</dd></div>`).join('')}</dl>
     ${mapURL?`<a class="stone-map" href="${esc(mapURL)}">${icon('map')}${esc(map.label)}${icon('arrow')}</a>`:''}
    </section>
    <details class="stone-prices" open>
     <summary>舊價記錄</summary>
-    <dl>${stone.prices.map(p=>`<div><dt>${esc(p.label)}</dt><dd><strong>${fmt.format(p.value)} G</strong><span>${esc(p.detail)}</span><span class="stone-cite">來源：${attribution(p.refs)}</span></dd></div>`).join('')}</dl>
+    <dl>${stone.prices.map(p=>`<div><dt>${esc(p.label)}</dt><dd><strong>${fmt.format(p.value)} G</strong></dd></div>`).join('')}</dl>
+    ${stone.prices.some(p=>p.value===0)?'<p>0 G 為表列值，不代表可免費購買。</p>':''}
    </details>`;
+ }
+ function stoneNotes(s){
+  return `<details class="stone-notes"><summary>備註：取得條件與價格來源</summary>${s.note?`<p>${esc(s.note)}</p>`:''}<dl>${s.methods.map(m=>`<div><dt>${esc(m.label)}</dt><dd>${attribution(m.refs)}</dd></div>`).join('')}${s.prices.map(p=>`<div><dt>${esc(p.label)}</dt><dd>${esc(p.detail)} ${attribution(p.refs)}</dd></div>`).join('')}</dl></details>`;
  }
  function gemRecipes(r){
   const code=r.id.replace(/-gem$/,'');
   const list=recipes.byStone[code]??[];
-  if(!list.length)return '<section class="gem-recipes"><h3>可合成魔法</h3><p>已核對嘅合成表未見 FORCE；舊資料只記錄佢用於特定召喚卡。</p></section>';
+  if(!list.length)return '<section class="gem-recipes"><h3>可合成魔法</h3><p>目前沒有已確認使用 FORCE 的魔法配方；此魔石用於特定召喚卡。</p></section>';
   const all=browseHref({type:'recipe',stone:code});
   const leads=list.toSorted((a,b)=>Number(b.recipe.variants.length>1)-Number(a.recipe.variants.length>1)).slice(0,2);
   return `<section class="gem-recipes"><h3>可合成魔法 <span>${list.length} 招</span></h3>
    <ul>${leads.map(x=>`<li><a data-catalogue-jump href="${esc(browseHref({type:'recipe',stone:code,entry:x.id}))}">${pictogram(spellArt(x),'wand','index-icon')}${esc(x.title)}${x.recipe.variants.some(v=>!v.gems.includes(code.toUpperCase()))?'<small>部分來源</small>':''}<span class="gem-recipe-arrow">${icon('chevron')}</span></a></li>`).join('')}</ul>
-   <a class="stone-map" data-catalogue-jump href="${esc(all)}">睇晒用到 ${esc(code.toUpperCase())} 嘅配方 ${icon('arrow')}</a>
+   <a class="stone-map" data-catalogue-jump href="${esc(all)}">查看所有使用 ${esc(code.toUpperCase())} 的配方 ${icon('arrow')}</a>
   </section>`;
+ }
+ function sharedComposition(x){
+  // 0402 omits the LIFE slot in one reading, not the METAL slot at the end.
+  const readings=x.variants.map(v=>x.number==='0402'&&v.gems.length===3?[v.gems[0],null,...v.gems.slice(1)]:v.gems);
+  const gems=Array.from({length:Math.max(...readings.map(row=>row.length))},(_,n)=>readings.every(row=>row[n]===readings[0][n])?readings[0][n]:null);
+  return composition({gems,observations:[],quantity:[...new Set(x.variants.map(v=>v.gems.length))].sort().join(' 或 ')},0,false,false);
  }
  function composition(v,i,hasConflict,mpDiff){
   const counts=new Map();
-  for(const code of v.gems)counts.set(code,(counts.get(code)??0)+1);
+  for(const code of v.gems)if(code)counts.set(code,(counts.get(code)??0)+1);
   const repeated=[...counts].filter(([,n])=>n>1);
   const sources=v.observations.map(o=>o.source);
   const sourceNames=sources.map(key=>db.sources[key].name.split('｜')[0]).join(' · ');
-  return `<section class="recipe-formula" aria-label="${hasConflict?'舊表寫法 '+(i+1):'魔石用量同次序'}">
-   <h3><span>${hasConflict?'寫法 '+String.fromCharCode(65+i):'魔石次序'}</span><b>${icon('gem')}${v.gems.length} 粒</b></h3>
+  return `<section class="recipe-formula" aria-label="${hasConflict?'舊表寫法 '+(i+1):'魔石用量與次序'}">
+   <h3><span>${hasConflict?'寫法 '+String.fromCharCode(65+i):'魔石次序'}</span><b>${icon('gem')}${v.quantity??v.gems.length} 粒</b></h3>
    <p class="recipe-counts sr">${Array.from(counts,([code,n])=>esc(code)+' × '+n).join('　·　')}</p>
    <ol class="recipe-sequence" role="list" aria-label="原表左至右次序">${v.gems.map((code,n)=>{
+    if(!code)return `<li><span aria-label="第 ${n+1} 格未確認" title="第 ${n+1} 格未確認">${icon('alert')} 未確認</span>${n<v.gems.length-1?`<span class="slot-connector">${icon('chevron')}</span>`:''}</li>`;
     const id=code.toLowerCase()+'-gem', href=browseHref({type:'gem',entry:id});
     return `<li><a href="${esc(href)}" data-catalogue-jump data-gem="${esc(code)}" aria-label="第 ${n+1} 格：${esc(code)} 魔石">
      <span class="gem-slot-number" aria-hidden="true">${n+1}</span>${pictogram(artFor(entries.get(id)),'gem','ingredient-icon')}<span class="gem-slot-fallback" aria-hidden="true">${esc(code)}</span><span class="gem-slot-hint" aria-hidden="true">${esc(code)}</span>
@@ -182,10 +192,10 @@
    }).join('')}</ol>
    <div class="recipe-formula-foot">
     ${repeated.length?`<div class="recipe-tally" aria-hidden="true">${repeated.map(([code,n])=>`<span>${pictogram(artFor(entries.get(code.toLowerCase()+'-gem')),'gem','tally-icon')} × ${n}</span>`).join('')}</div>`:''}
-    <details class="recipe-sources">
+    ${sources.length?`<details class="recipe-sources">
      <summary>${icon('book')}<span>${hasConflict?esc(sourceNames):'來源 · '+sources.length}</span>${icon('chevron')}</summary>
      <p class="stone-cite">${attribution(sources)}</p>
-    </details>
+    </details>`:''}
    </div>
    ${mpDiff?`<p class="recipe-mp-diff">${icon('bolt')} ${[...new Set(v.observations.map(o=>o.mp))].map(mp=>mp+' MP（'+v.observations.filter(o=>o.mp===mp).map(o=>esc(db.sources[o.source].name.split('｜')[0])).join('、')+'）').join('／')}</p>`:''}
   </section>`;
@@ -193,7 +203,7 @@
  function recipeSheet(r){
   const x=r.recipe, pair=x.orderPair?entries.get('recipe-'+x.orderPair):null;
   const one=x.variants.every(v=>v.gems.length===1);
-  const orderText=one?'原表只有一格，冇先後之分。操作說明提到兩粒起，未有實測確認單格點登錄。':x.order==='identical'?'全部同款，冇可調換嘅先後差別。':pair?'同一組魔石，頭兩格對調，舊表就列為另一招。':'建議跟原表左至右次序；舊資料未逐招證實調換可唔可以。';
+  const orderText=one?'只有一個欄位，沒有先後之分。單顆魔石的登錄方法未確認。':x.order==='identical'?'所有欄位均使用相同魔石，無須區分先後。':pair?'前兩格對調會組成另一項法術。':'請按圖示由左至右放入魔石。能否調換位置未確認。';
   const labels=x.variants.flatMap(v=>v.observations).filter(o=>o.label!==r.title);
   const art=spellArt(r);
   return `<article class="entry-sheet recipe-sheet"><div class="entry-body">
@@ -204,29 +214,33 @@
      </div>
     </div>
    </header>
-   ${x.variants.map((v,i)=>composition(v,i,x.variants.length>1,x.mps.length>1)).join('')}
-   ${pair?`<div class="spell-pair">${icon('swap')}<span>頭兩格對調</span><a data-catalogue-jump href="${esc(browseHref({type:'recipe',entry:pair.id}))}">對照 ${esc(pair.title)} ${icon('arrow')}</a></div>`:''}
-   <details class="recipe-notes"><summary>${icon('book')}<span>次序同核對說明</span>${icon('chevron')}</summary>
-    <p class="recipe-order">${esc(orderText)}</p>
+   ${x.variants.length>1?`<p class="recipe-conflict-summary">${esc(r.summary)}</p>${sharedComposition(x)}`:composition(x.variants[0],0,false,false)}
+   ${x.mps.length>1?`<p class="recipe-mp-diff">魔法消耗未確認：${x.mps.map(mp=>mp+' MP').join(' 或 ')}。</p>`:''}
+   <p class="recipe-order">${esc(orderText)}</p>
+   ${pair?`<div class="spell-pair">${icon('swap')}<span>前兩格對調</span><a data-catalogue-jump href="${esc(browseHref({type:'recipe',entry:pair.id}))}">對照 ${esc(pair.title)} ${icon('arrow')}</a></div>`:''}
+   <details class="recipe-notes"><summary>${icon('book')}<span>備註：配方與來源</span>${icon('chevron')}</summary>
+    ${x.variants.length>1?x.variants.map((v,i)=>composition(v,i,true,x.mps.length>1)).join(''):''}
+    ${x.variants.length===1&&x.mps.length>1?`<ul>${x.variants[0].observations.map(o=>`<li>${o.mp} MP · ${attribution([o.source])}</li>`).join('')}</ul>`:''}
     ${x.note?`<p class="recipe-note">${esc(x.note)}</p>`:''}
     ${labels.length?`<ul>${labels.map(o=>`<li>${esc(o.label)} · ${esc(db.sources[o.source].name.split('｜')[0])}</li>`).join('')}</ul>`:''}
-    <p>逐格按舊表圖片同<a href="${esc(db.sources['recipe-legend'].url)}" target="_blank" rel="noopener noreferrer">天魂圖例</a>核對。數字係合成欄位置，唔代表每次施法會消耗同數量魔石。</p>
-    <p><a href="${esc(db.sources['recipe-controls'].url)}" target="_blank" rel="noopener noreferrer">卡哇伊樂園操作說明</a>只講排列正確先顯示招名，唔代表每招都驗證過。${art?` <a href="${esc(art.page)}" target="_blank" rel="noopener noreferrer">法術原圖出處</a>。`:''}</p>
-    ${r.sources.includes('recipe-sauwima-tw')?`<p><a href="${esc(db.sources['recipe-sauwima-tw'].url)}" target="_blank" rel="noopener noreferrer">沙威馬論壇備份</a>同香港鏡像係同一份表。</p>`:''}
+    <p>各欄位根據原表圖片及<a href="${esc(db.sources['recipe-legend'].url)}" target="_blank" rel="noopener noreferrer">天魂圖例</a>核對。數字代表合成欄位置，並非每次施法的消耗量。</p>
+    <p><a href="${esc(db.sources['recipe-controls'].url)}" target="_blank" rel="noopener noreferrer">卡哇伊樂園操作說明</a>指出排列正確後才會顯示法術名稱，並未逐項驗證所有可能的排列。${art?` <a href="${esc(art.page)}" target="_blank" rel="noopener noreferrer">法術原圖出處</a>。`:''}</p>
+    ${r.sources.includes('recipe-sauwima-tw')?`<p><a href="${esc(db.sources['recipe-sauwima-tw'].url)}" target="_blank" rel="noopener noreferrer">沙威馬論壇備份</a>與香港鏡像為同一表格，不作獨立佐證。</p>`:''}
    </details>
   </div></article>`;
  }
  function inspect(r){
-  if(!r){inspector.innerHTML=`<div class="inspector-idle">${icon('book')}<p>揀一筆條目睇詳情</p></div>`;return;}
+  if(!r){inspector.innerHTML=`<div class="inspector-idle">${icon('book')}<p>請選取條目以查看詳情</p></div>`;return;}
   if(r.recipe){inspector.innerHTML=recipeSheet(r);return;}
   const item=handbook.item,dojo=handbook.entrance, sword=r.id===item.id, atDojo=r.id===dojo.id, img=artFor(r), action=jump(r);
   const vendorGround=sword?world.places[item.vendorId]:null;
   const vendorShot=vendorGround?.hasGroundAtCoordinate?vendorGround.src:null;
   const backdrop=vendorShot?`<img class="exhibit-background" src="${esc(vendorShot)}" alt="">`:'';
-  const photoLabel=r.stone?'精靈聯盟 · 原站魔石圖':sword&&vendorShot?'拉蘭城 · 舊版地面圖':img?.kind==='terrain'?(r.kind==='map'?'重建底圖':'地面局部圖'):img?'原站物品配圖':'分類圖示';
-  const numeric=sword?[['攻擊',item.attack],['舊記售價',item.price]]:r.equipment?[['原表能力',r.equipment.stats??'未記錄'],['原表價格',r.equipment.price??'未記錄']]:r.xy?[['地面座標',coord(r.xy)]]:r.mapId?[['入口',coord(r.entrance)],['出口',coord(r.exit)]]:[];
+  const photoLabel=r.stone?'魔石原圖':sword&&vendorShot?'拉蘭城 · 舊版地面圖':img?.kind==='terrain'?(r.kind==='map'?'重建底圖':'地面局部圖'):img?'原站物品配圖':'分類圖示';
+  const equipment=r.equipment?window.LS2Visuals.equipmentDetails(r,item):null;
+  const numeric=equipment?equipment.values:r.xy?[['地面座標',coord(r.xy)]]:r.mapId?[['入口',coord(r.entrance)],['出口',coord(r.exit)]]:[];
   const related=[...new Set(r.related??[])].map(id=>entries.get(id)).filter(Boolean);
-  const raw=r.stone?[]:r.equipment?[['武器類型',r.equipment.family],['裝備色階',r.equipment.tierOriginal],['原表能力',r.equipment.stats??'未記錄'],['原表價格',r.equipment.price??'未記錄'],...(r.facts??[])]:r.facts??[];
+  const raw=r.stone?[]:equipment?.originalFields??r.facts??[];
   const links=(r.sources??[]).map(id=>db.sources[id]).filter(Boolean).filter((v,i,a)=>a.findIndex(w=>w.url===v.url)===i);
   inspector.innerHTML=`<article class="entry-sheet${r.stone?' stone-sheet':''}">
    <div class="exhibit ${img?.kind??'symbolic'}${vendorShot?' has-landscape':''}">
@@ -239,46 +253,55 @@
     <div class="entry-category"><span>${esc(itemLabel(r))}</span>${tier(r)}${r.region!=='general'?`<span>${esc(db.regions[r.region])}</span>`:''}</div>
     ${r.stone&&recipes.byStone[r.id.slice(0,-4)]?.length?`<a class="stone-map recipe-shortcut" data-catalogue-jump href="${esc(browseHref({type:'recipe',stone:r.id.slice(0,-4)}))}">可合成 ${recipes.byStone[r.id.slice(0,-4)].length} 招魔法 ${icon('arrow')}</a>`:''}
     ${numeric.length?`<dl class="entry-values">${numeric.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:''}
+    ${equipment&&['partial','conflict'].includes(r.status)?`<p class="caution equipment-status">${esc(db.statuses[r.status])}</p>`:''}
+    ${equipment?.uncertain.length?`<p class="caution">${esc(equipment.uncertain.join('、'))}的記錄不一致，確切數值未確認。</p>`:''}
     <div class="entry-blurb">${atDojo?`<h3>入迷宮前</h3><p>${esc(dojo.prerequisite)}</p><p class="caution">${esc(dojo.caution)}</p>`:`<p>${esc(sword?item.vendorNote:r.summary)}</p>${r.note?`<p class="caution">${esc(r.note)}</p>`:''}`}</div>
     ${action?`<a class="map-action" href="${esc(action.url)}">${icon('map')}${esc(action.label)}${icon('arrow')}</a>`:''}
     ${r.stone?stoneDetails(r.stone):''}
     ${r.stone?gemRecipes(r):''}
+    ${r.stone?stoneNotes(r.stone):''}
     ${r.id==='magic-gems'?`<a class="map-action" data-catalogue-jump href="${browseHref({type:'recipe'})}">${icon('wand')}查看全部魔法配方 ${icon('arrow')}</a>`:''}
+    ${r.kind==='quest'?`<a class="map-action" href="#/entry/${esc(r.id)}">${icon('flag')}查看完整任務攻略 ${icon('arrow')}</a>`:''}
     ${r.steps?.length?`<details><summary>任務流程</summary><ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>`:''}
     ${related.length?`<details><summary>相關條目</summary><ul class="related-list">${related.map(p=>`<li><a data-catalogue-jump href="${esc(browseHref({type:categoryOf(p),entry:p.id}))}"><span>${esc(p.title)}</span>${icon('arrow')}</a></li>`).join('')}</ul></details>`:''}
+    ${equipment?.supplementary.length?`<details class="equipment-supplementary"><summary>備註：補充與差異</summary><dl class="original-values">${equipment.supplementary.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>`:''}
     <details><summary>原表與資料來源</summary>
      ${raw.length?`<dl class="original-values">${raw.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:''}
      ${r.variants?.length?`<p>${r.variants.map(v=>esc(coord(v.xy)+' · '+(db.sources[v.source]?.name??''))).join('<br>')}</p>`:''}
      <ul class="sources">${links.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} ${icon('external')}</a></li>`).join('')}</ul>
-     <p>「已對照」唔等於現行遊戲實測，未記錄唔代表不存在。</p>
+     <p>「已對照」指文獻記錄相符，不代表已在現行版本實測。</p>
     </details>
    </div>
   </article>`;
  }
  const categoryHref=type=>type==='map'?'#/maps':type==='quest'?'#/quests':browseHref({type});
- const door=(type,description,visual='')=>`<a class="directory-door door-${type}" href="${categoryHref(type)}" aria-label="${type==='map'?'互動地圖':types[type]}">
-  ${visual}<span class="door-label"><strong>${type==='map'?'互動地圖':types[type]}</strong><small>${description}</small></span>${icon('arrow')}</a>`;
+ const door=(type,description,visual='',count=null)=>`<a class="directory-door door-${type}" href="${categoryHref(type)}" aria-label="${type==='map'?'互動地圖':types[type]}">
+  ${visual}<span class="door-label"><strong>${type==='map'?'互動地圖':types[type]}</strong><small>${description}</small></span>${count===null?'':`<span class="door-total">${count} 筆</span>`}${icon('arrow')}</a>`;
  const sample=(id,cls='')=>{const r=entries.get(id);return r?pictogram(r.recipe?spellArt(r):artFor(r),glyphFor(r),cls):pictogram(null,'book',cls);};
  const smallDoor=(type,desc)=>door(type,desc,`<span class="door-symbol" aria-hidden="true">${icon(icons[type])}</span>`);
  function renderDirectory(){
   if(directory.childElementCount)return;
+  const template=document.getElementById('cover-template');
+  template.after(template.content.cloneNode(true));
+  const total=type=>db.records.filter(r=>categoryOf(r)===type).length;
   directory.innerHTML=`<section class="directory-section" aria-labelledby="gear-heading">
    <h2 id="gear-heading">裝備與魔法</h2>
    <div class="gear-doorways">
-    ${door('item','武器、裝備同任務道具',sample(handbook.item.id,'door-sprite'))}
-    ${door('gem','魔石原圖同取得方法',sample('life-gem','door-sprite'))}
-    ${door('recipe','魔石用量、次序同配方對照',sample('recipe-1000','door-sprite'))}
+    ${door('item','武器、裝備與任務道具',sample(handbook.item.id,'door-sprite'),total('item'))}
+    ${door('gem','魔石原圖及取得方法',sample('life-gem','door-sprite'),total('gem'))}
+    ${door('recipe','魔石用量、次序與配方',sample('recipe-1000','door-sprite'),total('recipe'))}
    </div></section>
    <section class="directory-section world-doorways" aria-labelledby="explore-heading">
     <h2 id="explore-heading">探索樂園</h2>
     <div class="journey-doorways">
-     ${smallDoor('map','世界地圖、入口同迷宮路線')}
+     ${door('map','世界地圖、入口與迷宮路線','<span class="door-map-print" aria-hidden="true"><img src="assets/world-previews/dojo.webp" width="240" height="180" alt=""></span>')}
      <div class="journey-links">
-      ${smallDoor('quest','前置、流程同升階')}
-      ${smallDoor('place','村莊、商店同座標')}
-      ${smallDoor('monster','出沒地點同掉落')}
-      ${smallDoor('system','技能同遊戲機制')}
+      ${smallDoor('quest','前置條件、任務流程與升階')}
+      ${smallDoor('place','村莊、商店與座標')}
+      ${smallDoor('monster','出沒地點與掉落物')}
+      ${smallDoor('system','技能與遊戲機制')}
      </div>
+     <a class="mentor-home-link" href="#/entry/quest-explorer">${icon('flag')} 二轉建議路線：十九位技能師 ${icon('arrow')}</a>
     </div></section>`;
  }
  function hideSuggestions(){suggest.hidden=true;suggestStatus.textContent='';}
@@ -287,11 +310,11 @@
   const query=q.value.trim().slice(0,100);
   if(!query){hideSuggestions();suggest.replaceChildren();return;}
   const list=matches({view:'search',type:'all',query}), href=browseHref({q:query});
-  suggest.innerHTML=list.length?`<ul aria-label="搜尋建議">${list.slice(0,5).map(r=>`<li><a data-catalogue-jump href="${esc(browseHref({type:categoryOf(r),entry:r.id}))}">
+  suggest.innerHTML=list.length?`<ul aria-label="搜尋建議">${list.slice(0,5).map(r=>`<li><a ${r.kind==='quest'?'':'data-catalogue-jump'} href="${esc(r.kind==='quest'?'#/entry/'+r.id:browseHref({type:categoryOf(r),entry:r.id}))}">
     ${sample(r.id,'suggestion-icon')}<strong>${esc(r.title)}</strong><small>${esc(types[categoryOf(r)])}</small>${icon('chevron')}
    </a></li>`).join('')}</ul><a class="search-more" data-catalogue-jump href="${esc(href)}">查看搜尋結果 <span>${list.length} 筆 ${icon('arrow')}</span></a>`
-   :'<p>搵唔到相符條目，試下別名或者 XY 座標。</p>';
-  suggest.hidden=false;suggestStatus.textContent=list.length?`${list.length} 筆搜尋結果`:'搵唔到相符條目';
+   :'<p>找不到相符條目，請嘗試別名或 XY 座標。</p>';
+  suggest.hidden=false;suggestStatus.textContent=list.length?`${list.length} 筆搜尋結果`:'找不到相符條目';
  }
  function syncSurface(){
   const atHome=state.view==='home', label=atHome?'樂園圖鑑':state.view==='search'?'搜尋圖鑑':types[state.type];
@@ -364,8 +387,8 @@
   materialFilter.hidden=!state.stone;
   materialFilter.innerHTML=state.stone?`<span>用到 ${esc(state.stone.toUpperCase())} 魔石（任何來源）</span><a class="stone-map" data-catalogue-jump href="${esc(browseHref({type:'recipe',q:state.query}))}">清除魔石篩選</a>`:'';
   tiles.innerHTML=shown.length?(state.type==='item'?equipmentTable(shown):`<div class="record-grid">${shown.map(r=>tile(r,r.id===state.id,spellView)).join('')}</div>`):
-   `<div class="empty"><h2>${state.query?`搵唔到「${esc(state.query)}」`:state.view==='search'?'輸入要搵嘅名稱或座標':'冇符合條件嘅條目'}</h2>
-    <p>${state.view==='search'&&!state.query?'亦可以由圖鑑首頁揀分類。':'試下別名或座標，或者清除搜尋。'}</p>
+   `<div class="empty"><h2>${state.query?`找不到「${esc(state.query)}」`:state.view==='search'?'請輸入名稱或座標':'沒有符合條件的條目'}</h2>
+    <p>${state.view==='search'&&!state.query?'也可從圖鑑首頁選擇分類。':'請嘗試別名或座標，或清除搜尋條件。'}</p>
     ${state.query||state.stone||(state.type==='item'&&ef.keys.some(k=>state.filter[k]))?'<button type="button" data-reset>清除篩選</button>':'<a href="#/home">返回分類入口 →</a>'}</div>`;
   paging.innerHTML=pages>1?`<button type="button" data-page="${state.page-1}" aria-label="上一頁" title="上一頁" ${state.page===1?'disabled':''}>${spellView?icon('chevron'):'上一頁'}</button><span>${state.page} / ${pages}</span><button type="button" data-page="${state.page+1}" aria-label="下一頁" title="下一頁" ${state.page===pages?'disabled':''}>${spellView?icon('chevron'):'下一頁'}</button>`:'';
   inspect(current);

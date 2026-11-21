@@ -49,9 +49,9 @@ const out=path.join(process.env.LS2_QA,'world-v5');fs.mkdirSync(out,{recursive:t
   check('道場從大地圖先顯示前置和直達 B1；其他既有入口正常；切樓層保留來源大地圖');
   await go('maps/place-mine');assert.match(await p.locator('.world-local-info').innerText(),/內部圖未確認/);assert.equal(await p.locator('.world-local-info .primary').count(),0);
   await go('maps/place-dojo');assert.match(await p.locator('.world-local-info').innerText(),/完成冒險道場後/);
-  await go('maps/place-pike');assert.match(await p.locator('.world-local-info').innerText(),/座標有分歧/);
-  await go('maps/place-reincarnation');assert.match(await p.locator('h1').innerText(),/搵唔到/);
-  await go('maps?region=not-real');assert.match(await p.locator('h1').innerText(),/搵唔到/);
+  await go('maps/place-pike');assert.match(await p.locator('.world-local-info').innerText(),/確切座標尚未確認/);
+  await go('maps/place-reincarnation');assert.match(await p.locator('h1').innerText(),/找不到/);
+  await go('maps?region=not-real');assert.match(await p.locator('h1').innerText(),/找不到/);
   check('未知室內圖、道場前置條件、衝突座標明示；無座標或無效地區不補造地圖');
   await go('maps?region=grenia');await p.locator('[data-map-action=reset]').click();await settle();
   const cluster=p.locator('.world-pin.is-cluster').first();assert.ok(await cluster.count());await cluster.focus();await p.keyboard.press('Enter');await settle();assert.equal(await p.locator('.world-zoom').innerText(),'200%');
