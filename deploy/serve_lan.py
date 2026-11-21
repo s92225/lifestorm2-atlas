@@ -4,12 +4,39 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address, IPv4Network
 import argparse
 import os
+import re
 from pathlib import Path
 
 PRIVATE = tuple(IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
 
 
 class LANOnly(SimpleHTTPRequestHandler):
+    def send_head(self):
+        # The public URL is independent of the on-disk atlas directory.
+        path, sep, query = self.path.partition('?')
+        entry='/ls2-database/atlas-preview.html'
+        if path in (entry, '/index.html', '/ls2-database', '/ls2-database/', '/ls2-database/index.html'):
+            self.send_response(302)
+            # Browsers carry the original fragment when Location has no fragment.
+            self.send_header('Location', '/' + sep + query)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return None
+        target = None
+        if path == '/':
+            target = entry
+        elif (path.startswith(('/assets/', '/research/')) or
+              re.fullmatch(r'/(?:[\w-]+\.(?:js|css)|LifeStorm2-[^/]+\.md)', path)):
+            target = '/ls2-database' + path
+        if target is None:
+            return super().send_head()
+        original=self.path
+        try:
+            self.path=target + sep + query
+            return super().send_head()
+        finally:
+            self.path=original
+
     def do_POST(self):
         if not self._permitted():
             return
