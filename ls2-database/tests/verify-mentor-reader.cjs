@@ -7,8 +7,10 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
  try{
   const p=await b.newPage({viewport:{width:1355,height:970}});p.setDefaultTimeout(5500);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));const $=s=>p.locator(s);
-  for(const [page,label] of [['home',/二轉 · 探險家/],['quests','二轉建議路線'],['maps','二轉建議路線']]){
-   await p.goto(url+'#/'+page);await p.getByRole('link',{name:label,exact:true}).click();
+  for(const [page,scope] of [['home','.home-subdoors'],['quests','.rank-feature'],['maps','.world-more']]){
+   await p.goto(url+'#/'+page);
+   if(page==='maps')await $(scope+' > summary').click();
+   await $(scope+' a[href="#/entry/quest-explorer"]').click();
    await $('#mentor-goal').selectOption('bow');assert.ok(await $('.mg-stage').isVisible());
   }
   await $('[data-mapmode="route"]').click();await $('[data-expand]').click();await p.waitForFunction(()=>document.fullscreenElement===document.querySelector('.mentor-viewer'));
@@ -23,7 +25,7 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
   await $('[data-station="sword"]').focus();await p.keyboard.press('Enter');assert.match(await $('.mentor-place').innerText(),/B3 酒館/);
   await $('.mentor-check input').check();await $('[data-dismiss]').click();
   assert.equal(await $('[data-station="sword"]').getAttribute('data-done'),'true');
-  await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();assert.ok(await $('.mentor-viewport').isVisible());
+  await $('.mentor-reference > summary').click();await $('[data-mapmode="original"]').click();assert.ok(await $('.mentor-viewport').isVisible());
   assert.equal(await $('.mentor-hotspots [aria-pressed=true]').getAttribute('data-hot'),'sword');
   assert.ok(await $('.mentor-viewport').evaluate(v=>v.clientHeight>innerHeight*.52));
   await $('[data-expand]').click();await p.waitForFunction(()=>!document.fullscreenElement);
@@ -32,7 +34,7 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
   await p.screenshot({path:path.join(out,'route-full-desktop.png')});await $('[data-expand]').click();
   // Browser embeds/iOS can expose no usable Fullscreen API; exercise the rejected-promise path as well.
   await p.addInitScript(()=>{Element.prototype.requestFullscreen=async()=>{throw new DOMException('Unavailable','NotAllowedError');};});
-  await p.setViewportSize({width:390,height:844});await p.reload();await $('[data-mapmode="route"]').click();await $('[data-expand]').click();
+  await p.setViewportSize({width:390,height:844});await p.reload();await $('.mentor-continue').click();await $('[data-mapmode="route"]').click();await $('[data-expand]').click();
   assert.ok(await $('.mentor-lightbox').evaluate(d=>d.open&&d.matches(':modal')));
   const mobile=await $('.mentor-lightbox').boundingBox();assert.equal(Math.round(mobile.width),390);assert.equal(Math.round(mobile.height),844);
   assert.ok(await $('.mentor-route-port').evaluate(v=>v.clientHeight>innerHeight*.53));
@@ -40,7 +42,7 @@ const url=process.env.LS2_ATLAS_URL||'http://127.0.0.1:8766/ls2-database/atlas-p
   await $('[data-dismiss]').click();await $('#mentor-jump').selectOption({index:0});await p.screenshot({path:path.join(out,'route-full-mobile.png')});
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.querySelector('.mentor-lightbox').open);
   await p.waitForFunction(()=>document.activeElement.hasAttribute('data-expand'));
-  await $('[data-expand]').click();await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();await $('[data-expand]').click();
+  await $('[data-expand]').click();await $('.mentor-reference > summary').click();await $('[data-mapmode="original"]').click();await $('[data-expand]').click();
   assert.ok(await $('.mentor-figure').isVisible());assert.notEqual(await p.evaluate(()=>document.body.style.overflow),'hidden');
   await $('[data-expand]').click();await p.evaluate(()=>location.hash='#/quests');await p.waitForFunction(()=>!document.querySelector('.mentor-planner'));
   assert.notEqual(await p.evaluate(()=>document.body.style.overflow),'hidden');

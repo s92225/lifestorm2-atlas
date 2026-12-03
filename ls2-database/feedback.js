@@ -65,6 +65,11 @@
  };
  addEventListener('hashchange',()=>{if(!picking&&form.hidden&&!selection&&!replay)return;if(picking)selectMode(false);if(!busy){form.hidden=true;launch.hidden=false;launch.setAttribute('aria-expanded','false');reset();}});
  // Private inbox links carry a location only, never the comment.
- const token=new URLSearchParams(location.search).get('feedbackPin');
+ const feedbackParams=new URLSearchParams(location.search),token=feedbackParams.get('feedbackPin');
  if(token&&token.length<5500){try{const v=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));const startRoute=route();setTimeout(()=>{if(route()!==startRoute)return;try{anchor=document.querySelector(v.selector);}catch{}if(anchor){for(let p=anchor.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}if(!anchor||!anchor.getClientRects().length){scrollTo(0,clamp(v.pageY)*document.documentElement.scrollHeight-innerHeight/2);return;}selection=v;replay=true;anchor.scrollIntoView({block:'center'});const b=anchor.getBoundingClientRect();scrollBy(0,b.top+b.height*clamp(v.y)-innerHeight/2);mark();},320);}catch{}}
+ if(!token&&feedbackParams.get('feedback')==='open'){
+  // Wait until deferred route rendering finishes so the form names the right page.
+  const open=()=>panel(true);
+  if(document.readyState==='complete')open();else addEventListener('DOMContentLoaded',open,{once:true});
+ }
 })();

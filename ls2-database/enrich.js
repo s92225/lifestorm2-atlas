@@ -17,6 +17,10 @@
       db.records.push(r);
     }
     r.equipment=row;
+    if(row.id==='weapon-spear-0e6592c428'){
+      r.title='平靜之槍';
+      r.aliases=[...new Set([...(r.aliases??[]),row.title])];
+    }
     if(/DC/.test(row.title+' '+row.stats)) r.note='原表有 DC 版本標記；不能直接當作 Online 版本已驗證數值。';
     r.sources=[...new Set([...r.sources,row.source])];
     (memberships[row.source]??=[]).push(r.id);

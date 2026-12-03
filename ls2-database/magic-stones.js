@@ -18,8 +18,8 @@
 
  const method = (label, text, ...refs) => ({label,text,refs});
  const buy = (text) => method('店舖購買',text,'stone-shops');
- const drop = (text,...refs) => method('怪物掉落',text,...refs);
- const bounty = (text,...refs) => method('通緝獎賞',text,...refs);
+ const drop = (monster,text,...refs) => ({...method('怪物掉落',text,...refs),record:'drop-'+monster,action:'查看怪物'});
+ const bounty = (text,...refs) => ({...method('通緝獎賞',text,...refs),record:'magic-stone-bounties',action:'查看領賞地點'});
  const create = (skill) => method('創角取得','建立角色時，初始技能選擇「'+skill+'」。','stone-wind','gems');
  const witch = '魔女之屋（又稱魔女之館），向艾兒菲爾克購買。';
  const market = '艾卡神殿魔法店、魔女之屋';
@@ -37,60 +37,62 @@
  const witchPlace = 'wind-grenia-598-451', soniel = 'wind-grenia-777-553', silvey = 'wind-grenia-270-389';
  const bountyId='magic-stone-bounties';
  const stoneMaps={
-  air:{route:'b3',label:'查看地下迷宮 B3 地圖'},
-  ice:{route:'b3',label:'查看地下迷宮 B3 地圖'},
-  inteli:{place:'wind-grenia-1377-361',label:'查看古代遺跡入口地面圖'}
+  air:[{route:'b3',label:'查看地下迷宮 B3 地圖'}],
+  ice:[{route:'b3',label:'查看地下迷宮 B3 地圖'}],
+  elect:[{place:'wind-grenia-93-961',label:'查看阿魯達那王之墓入口地面圖'}],
+  inteli:[{place:'wind-grenia-1377-361',label:'查看古代遺跡入口地面圖'}]
  };
- for(const code of ['evil','elect','light','death'])stoneMaps[code]={place:witchPlace,label:'查看魔女之屋地面圖'};
+ for(const code of Object.keys(grants).concat(['evil','elect','light','death'])){
+  (stoneMaps[code]??=[]).push({place:witchPlace,label:'查看魔女之屋地面圖'});
+ }
  // Original sprite row order and filename.
  const stones = [
   ['blaze','火炎',['火焰魔石','火焰珠','火珠','火之魔石','BLAAZE'],[create('魔法師'),grants.blaze],[retail(10000),sale(2000)],['creation','laran','sais',soniel,witchPlace]],
   ['life','生命',['生命魔石','生命珠','生命之石','生命之魔石'],[create('僧侶'),grants.life],[retail(30000),sale(6000)],['creation',soniel,silvey,witchPlace]],
   ['air','疾風',['風魔石','風之魔石','風珠','大氣'],[
-   drop('在隆特尼亞地下迷宮 B3 擊敗迷宮蜘蛛（DANGER 蜘蛛）。確切位置未確認。','gems','stone-wind','stone-forum','stone-tunnel'),grants.air,
+   drop('maze-spider','在隆特尼亞地下迷宮 B3 擊敗迷宮蜘蛛（DANGER 蜘蛛）。確切掉落座標未確認。','gems','stone-wind','stone-forum','stone-tunnel'),grants.air,
    bounty('完成「アヴァタ・ミラ」的通緝任務後，可選擇此魔石作為報酬。','stone-bounties')
   ],[retail(10000),sale(2000)],['map-b3','ike','laran','sais',soniel,silvey,witchPlace,bountyId],[[67,85],[53,83]]],
   ['ice','冰雪',['冰魔石','冰之魔石','冰珠','吹雪'],[
-   drop('在隆特尼亞地下迷宮 B3 的冰宮擊敗隱形敵人。可攜帶「千里眼」協助尋找。','gems','stone-wind','stone-tokyo','stone-tunnel'),grants.ice,
+   drop('hidden-b3','在隆特尼亞地下迷宮 B3 的冰宮擊敗隱形敵人。可用「千里眼」協助尋找。','gems','stone-wind','stone-tokyo','stone-tunnel'),grants.ice,
    bounty('完成「アヴァタ・ミラ」的通緝任務後，可選擇此魔石作為報酬。','stone-bounties')
   ],[retail(20000),sale(4000)],['map-b3','clairvoyance',soniel,silvey,witchPlace,bountyId],[[275,265]]],
   ['evil','惡魔',['邪惡魔石','惡魔魔石','惡魔珠'],[
    buy(witch),bounty('交付奈依特枚亞、米爾其或「不死者」ジヴィー的魂，可選擇 EVIL 作為報酬。','gems','stone-forum','stone-bounties'),
-   method('掉落線索','鐵的巨人兵可能掉落，出沒地點未確認。','stone-forum')
+   method('掉落未確認','有鐵的巨人兵掉落的線索；另有攻略指向阿魯達那王之墓，但未說明取得方式。','stone-forum','stone-wind')
   ],[retail(30000),sale(6000)],[witchPlace,bountyId]],
   ['elect','閃電',['雷魔石','閃電魔石','雷之寶石','雷珠'],[
-   buy(witch),drop('在賽斯城附近的阿魯達那王之墓（ARUKATA）擊敗殭屍王。','stone-wind'),
+   buy(witch),drop('zombie-king','在賽斯城附近的阿魯達那王之墓（ARUKATA）擊敗殭屍王。','stone-wind'),
    bounty('完成「アヴァタ・ミラ」的通緝任務後，可選擇此魔石作為報酬。','stone-bounties')
   ],[retail(40000),sale(8000)],[witchPlace,'sais',bountyId]],
   ['light','閃光',['光魔石','光之魔石','閃光魔石','閃光珠'],[
-   buy(witch),drop('在 NARU 之村附近的密林遺跡 5F 擊敗發光的史萊姆類敵人。確切敵名及入口座標未確認。','stone-wind','stone-tokyo','stone-forum')
+   buy(witch),drop('shining-slime','在 NARU 之村附近的密林遺跡 5F 擊敗發光的史萊姆類敵人。確切敵名及入口座標未確認。','stone-wind','stone-tokyo','stone-forum')
   ],[retail(50000),sale(10000)],[witchPlace]],
   ['death','死亡',['死亡魔石','死亡珠','死之魔石'],[
-   buy(witch),method('商人條件','商人技能可能影響購入價格；所需星數未確認。','stone-tokyo','stone-wind','stone-shops')
+   buy(witch),method('購買條件','有商人以較低價格購入的記錄；一般角色能否購買及所需星數未確認。','stone-tokyo','stone-wind','stone-shops')
   ],[
    price('店舖售價',200000,'遊戲碼頭店舖表、精靈聯盟裝備表及論壇轉載均列此價。','stone-shops','stone-wing','stone-forum'),
    price('玩家記錄',120000,'卡哇伊樂園記為「商人 8 星」，風之樂園則記為「高於等級八」。兩者同價，門檻未確認。','stone-tokyo','stone-wind'),
    sale(40000)
   ],[witchPlace]],
   ['inteli','知性',['知識','知性魔石','知識魔石','知識珠','INTELLI'],[
-   drop('在大陸北方沙漠的古代遺跡最底層（B10）擊敗撒旦。紅色及綠色撒旦的掉落率未確認。','stone-wing','stone-wind','stone-tokyo','stone-forum'),
+   drop('ruin-satan','在大陸北方沙漠的古代遺跡最底層（B10）擊敗撒旦。紅色及綠色撒旦的掉落率未確認。','stone-wing','stone-wind','stone-tokyo','stone-forum'),
    bounty('交付拉比特法特、卡拉米迪‧米爾其或極威的魂，可選擇此魔石作為報酬。','gems','stone-forum','stone-bounties')
   ],[listed(30000),sale(6000)],['wind-grenia-1377-361',bountyId]],
   ['metal','物質',['物質魔石','物質珠','金屬魔石','祈禱葛雷姆'],[
-   drop('在艾卡神殿浮遊之間擊敗移動較快的祈禱巨人（祈禱葛雷姆／GOLEM）。','stone-wing','stone-wind','stone-tokyo'),
+   drop('prayer-golem','在艾卡神殿浮遊之間擊敗移動較快的祈禱巨人（祈禱葛雷姆／GOLEM）。','stone-wing','stone-wind','stone-tokyo'),
    bounty('交付雷冥帝霸‧炎功或裘邦‧黑爾蓋斯的魂，可選擇此魔石作為報酬。','gems','stone-forum','stone-bounties')
   ],[listed(30000),sale(6000)],[bountyId]],
   ['holy','神聖',['天使','神聖魔石','神聖珠','聖之魔石','HIDOUN'],[
-   drop('在大陸冰原的冰之碉堡 B4（68, 70）擊敗冰靈多恩。','stone-wing','stone-wind','gems','stone-forum'),
+   drop('ice-hidoun','在大陸冰原的冰之碉堡 B4（東 68、南 70）擊敗冰靈多恩。','stone-wing','stone-wind','gems','stone-forum'),
    bounty('交付裘邦‧黑爾蓋斯的魂，可選擇 HOLY 作為報酬。','stone-tokyo','stone-bounties'),
    method('其他線索','冰之洞窟的海蛇可能掉落；品種及樓層未確認。','stone-forum')
   ],[listed(30000),sale(6000)],[bountyId],[[68,70]]],
   ['space','空間',['空間魔石','空間珠','空間之魔石','RUFUASU'],[
-   drop('在白之塔 15F 擊敗光之支配者魯法斯（RUFUASU）。','stone-wing','stone-wind','gems','stone-forum')
+   drop('white-tower-rufuasu','在白之塔 15F 擊敗光之支配者魯法斯（RUFUASU）。','stone-wing','stone-wind','gems','stone-forum')
   ],[listed(100000),sale(20000)],[]],
   ['force','召喚卡',['力量魔石','四石版','四石板','石版','石板'],[
-   method('四石版任務','收集光、闇、龍、鷲四塊石版。石版與 FORCE 及召喚卡有關，取得魔石的最後步驟未確認。','stone-wing','items'),
-   method('任務條件','占卜師的位置、召喚古神的觸發條件及成功率均未確認。','stone-mixi')
+   {...method('四石版任務','在隆特尼亞收集光、闇、龍、鷲四塊石版。石版座標與集齊後的領取步驟未確認。','stone-wing','items','stone-mixi'),record:'force-tablets',action:'查看四塊石版'}
   ],[price('裝備表列值',0,'任務道具；0 G 不代表可免費購買。','stone-wing')],['force-tablets']]
  ];
  const sourceNotes={
@@ -110,7 +112,7 @@
   return {id,title,kind:'item',tag:'魔石',region:'general',depth:'curated',status:'archive',aliases:[code,aspect,...aliases],
    summary:code==='force'?'特定召喚卡所需的任務魔石，無法在一般商店購買。':aspect+'系魔石，可用於合成魔法。',
    related:[...related,'magic-gems'],sources:refs,
-   stone:{aspect,methods,prices,note:sourceNotes[code],coordinates:coordinates??[],map:stoneMaps[code]},
+   stone:{aspect,methods,prices,note:sourceNotes[code],coordinates:coordinates??[],maps:stoneMaps[code]??[]},
    facts:[...methods.map(m=>[m.label,m.text]),...prices.map(p=>[p.label,p.value.toLocaleString('en-US')+' G'])]
   };
  });

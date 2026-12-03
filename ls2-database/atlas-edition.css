@@ -223,3 +223,6 @@
  .record.spell-index-row strong{font-size:13px}
  .spell-index-row .index-icon{--image-size:26px}
 }
+#atlas-subpage .b3-route-menu:not([hidden]){display:grid;gap:.35rem;margin:.8rem 0;font-size:.85rem}
+#atlas-subpage .b3-route-menu select{width:100%;padding:.55rem;font:inherit;color:inherit;background:var(--paper,#fff);border:1px solid var(--control,#aaa);border-radius:4px}
+.b3-route-links a{display:block;margin:.4rem 0}

@@ -25,7 +25,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    const transports=new Set();
    for(const region of [main,island]){await region.click();await settle();for(const id of await $('.wf-pin').evaluateAll(ns=>ns.map(n=>n.dataset.field)))transports.add(id.split('-')[1]);}
    assert.equal(transports.size,8);assert.equal(await pin('transit-maze-1').count(),0);
-   await $('.wf-start').click();assert.match(await inspect.innerText(),/王宮內.*二轉神官.*標記代表拉蘭城/s);assert.match(await pin('sand-clock-start').innerText(),/砂時鐘起點/);
+   await $('.wf-start').click();assert.match(await inspect.innerText(),/東 782\s+南 1233（約）.*王宮內.*二轉神官.*室內座標尚未確認/s);assert.match(await pin('sand-clock-start').innerText(),/砂時鐘起點/);
    await p.screenshot({path:path.join(out,'world-clock-start.png')});
    assert.equal(await $('.wf-pin').count(),1);const teachers=new Set(),seen={};for(const [key,region] of [['grenia',main],['londinia',island]]){await region.click();await $('.wf-all-marks').check();await settle();seen[key]=await $('.wf-pin').evaluateAll(ns=>ns.map(n=>n.dataset.field));for(const id of seen[key].filter(k=>k.startsWith('mentor-')))teachers.add(id.split('-')[1]);}
    assert.equal(teachers.size,19);assert.ok(seen.grenia.includes('transit-ruine-0'));

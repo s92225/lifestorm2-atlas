@@ -21,7 +21,7 @@ const depth=r=>r.depth==='basic'?'基本欄位已收錄':'已整理內容';
 const xy=p=>p?`東 ${p[0]} · 南 ${p[1]}`:'未收錄';
 const groupNames={place:'相關地點',map:'相關地圖',quest:'相關任務',item:'相關物品',monster:'相關怪物',system:'相關系統'};
 const normalized=s=>String(s??'').normalize('NFKC').toLowerCase().replaceAll('葛莉尼亞','葛利尼亞').replace(/[\s\p{P}\p{S}]+/gu,'');
-const searchIndex=db.records.map(r=>({r,title:normalized(r.title),aliases:(r.aliases??[]).map(normalized),body:normalized([r.title,...r.aliases??[],r.tag,r.area,db.regions[r.region],r.summary,r.mapId,...(r.facts??[]).flat(),...(r.mentors??[]).flat(),...r.steps??[],r.equipment?.family,r.equipment?.tier,r.equipment?.stats].filter(Boolean).join(' ')),coords:[r.xy,r.entrance,r.exit,...(r.variants??[]).map(v=>v.xy)].filter(Boolean)}));
+const searchIndex=db.records.map(r=>({r,title:normalized(r.title),aliases:(r.aliases??[]).map(normalized),body:normalized([r.title,...r.aliases??[],r.tag,r.area,db.regions[r.region],r.summary,r.mapId,...(r.facts??[]).flat(),...(r.mentors??[]).flat(),...r.steps??[],...r.communityPromotion?.search??[],r.equipment?.family,r.equipment?.tier,r.equipment?.stats,...(window.LS2Resistance?.terms(r)??[]),...(r.acquisition?.methods??[]).map(m=>m.text),...(r.acquisition?.notes??[]).flat()].filter(Boolean).join(' ')),coords:[r.xy,r.entrance,r.exit,...(r.variants??[]).map(v=>v.xy)].filter(Boolean)}));
 let route,atlas=null,atlasGroup='',world=null,mentorPlanner=null,activePath='',currentURL=location.hash,ignoreScroll=false;
 const templeTraces=new Map((window.LS2TempleRoutes?.floors??[]).map(r=>[r.id,r]));
 const templeRoutes=(window.LS2TempleMaps??[]).map(r=>{
@@ -171,7 +171,7 @@ function equipmentEntry(r, equipment, fields, groups, incoming){
  main.innerHTML=crumb([['物品與裝備','#/items'],[r.title]])+`<div class="catalogue-entry">
   <article class="detail-main catalogue-item-leaf${artwork?'':' no-art'}">
    ${artwork}
-   <div class="catalogue-item-summary"><h1 tabindex="-1">${e(r.title)}</h1><p class="catalogue-item-family">${e(r.tag)} · ${e(r.equipment.tier)} · ${e(db.regions[r.region])}</p>
+   <div class="catalogue-item-summary"><h1 tabindex="-1">${e(r.title)}</h1><p class="catalogue-item-family">${e(r.tag)}${r.equipment.tier?' · '+e(r.equipment.tier):''} · ${e(db.regions[r.region])}</p>
    ${!r.mentors&&r.aliases?.length?`<p class="aliases">別名：${e(r.aliases.join('、'))}</p>`:''}
    ${['partial','conflict'].includes(r.status)?status(r):''}
    ${!artwork?`<p class="equipment-no-art">${icon(visuals.categoryIcon(r))}暫無對應原圖</p>`:''}
@@ -180,6 +180,8 @@ function equipmentEntry(r, equipment, fields, groups, incoming){
    ${quick?`<a class="quick-target" href="${vendorHref()}">${icon('pin')}地圖定位：${e(quickItem.vendorName)} ${icon('arrow')}</a>`:''}</div>
    ${equipment.uncertain.length?`<p class="caution">${e(equipment.uncertain.join('、'))}的記錄不一致，確切數值未確認。</p>`:''}
   </article>
+  ${visuals.resistance(r,'h2')}
+  ${visuals.acquisition(r,'h2')}
   ${r.note?`<p class="important-note">${e(r.note)}</p>`:''}
   ${equipment.supplementary.length?drawer('備註：補充與差異',`<dl class="facts">${equipment.supplementary.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>`,'equipment-supplementary'):''}
   ${fields.length?drawer('原表欄位',`<dl class="facts">${fields.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>`,'original-fields'):''}
@@ -202,6 +204,8 @@ function detail(id){
  const known=new Set(groups.flatMap(([,ids])=>ids)),incoming=db.records.filter(o=>o.id!==r.id&&!known.has(o.id)&&(o.related??[]).includes(r.id));
  if(equipment){equipmentEntry(r,equipment,fields,groups,incoming);return;}
  const guided=r.id==='quest-explorer'&&r.mentors&&window.LS2MentorPlanner;
+ const heroGuide=window.LS2QuestResearch?.heroGuide?.(r,e,icon)??'';
+ const currentPromotion=window.LS2CommunityNotes?.promotion(r,e)??'';
  const journey=guided?`<section id="mentor-planner" aria-labelledby="mentor-title"></section><section class="rank-journey" aria-label="二轉任務三步驟"><ol>
   <li>${icon('hourglass')}<div><small>01 · 領取任務</small><b>拉蘭王宮</b><span>向二轉神官領取砂時鐘。</span></div></li>
   <li>${icon('map')}<div><small>02 · 七個遊戲日內</small><b>拜訪首十八位導師</b><span>將目標技能的導師留到最後。</span></div></li>
@@ -209,11 +213,12 @@ function detail(id){
 `:''; 
  main.innerHTML=crumb([[pages[category][0],'#/'+category],[r.title]])+
  `<div class="detail-title"><div><p class="type-label">${icon(db.types[r.kind].icon)}${e(db.types[r.kind].label)} · ${e(db.regions[r.region])}</p><h1 tabindex="-1">${e(r.title)}</h1>${!r.mentors&&r.aliases?.length?`<p class="aliases">別名：${e(r.aliases.join('、'))}</p>`:''}</div>${['partial','conflict','disputed'].includes(r.status)?status(r):''}</div>`+
- (guided?journey+(window.LS2QuestResearch?.rankEffects(r,e)??'')+'<details class="journey-notes"><summary>完整任務資料與相關條目</summary>':'')+
+ (guided?currentPromotion+journey+(window.LS2QuestResearch?.rankEffects(r,e)??'')+'<details class="journey-notes"><summary>完整任務資料與相關條目</summary>':'')+
  `<div class="detail-layout"><article class="detail-main"><div class="visual-overview ${visuals.context(r)?.kind??'no-art'}">${visuals.feature(r)}<div><p class="detail-intro">${e(r.summary)}</p></div></div>${r.map?`<a class="primary map-cta" href="#/maps/${r.map}">${icon('map')}在本站地圖查看路線 ${icon('arrow')}</a>`:''}`+
  (window.LS2World.byId.has(r.id)&&visuals.context(r)?.kind!=='ground'?`<a class="secondary world-record-cta" href="#/maps/place-${r.id}">${icon('map')}查看地面局部圖 ${icon('arrow')}</a>`:'')+
+ (guided?'':currentPromotion)+heroGuide+
  (r.mentors&&window.LS2MentorPlanner?'':window.LS2QuestResearch?.rankEffects(r,e)??'')+
- (r.steps?.length?`<section class="detail-section"><h2>任務流程</h2><ol class="quest-steps">${r.steps.map(s=>`<li>${e(s)}</li>`).join('')}</ol></section>`:'')+
+ (!heroGuide&&r.steps?.length?`<section class="detail-section"><h2>任務流程</h2><ol class="quest-steps">${r.steps.map(s=>`<li>${e(s)}</li>`).join('')}</ol></section>`:'')+
  (fields.length?`<section class="detail-section"><h2>基本資料</h2><dl class="facts">${fields.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl></section>`:'')+
  (window.LS2QuestResearch?.roster(r,e)??'')+(window.LS2QuestResearch?.accounts(r,e)??'')+
  (r.note?`<p class="important-note">${e(r.note)}</p>`:'')+
@@ -360,7 +365,8 @@ function render(){
  route=readRoute();const mapUpdate=activePath==='maps-detail'&&route.page==='maps'&&route.id&&atlasGroup&&atlasGroup===routeFamily(route.id)&&main.querySelector('.page-head a')?.getAttribute('href')===worldBack();
  if(mapUpdate){atlas.go(route.id);mapContext(route.id);return;}
  atlas?.destroy();atlas=null;atlasGroup='';world?.destroy();world=null;mentorPlanner?.destroy();mentorPlanner=null;
- let selected=route.page;if(route.page==='entry')selected=kindPage(lookup.get(route.id)?.kind);
+ const starTool=route.page==='tools'&&route.id==='star-planner'&&window.LS2StarPlan;
+ let selected=starTool?'quests':route.page;if(route.page==='entry')selected=kindPage(lookup.get(route.id)?.kind);
  const section=selected==='maps'?'maps':atlasHome&&selected==='quests'?'quests':'home';
  for(const a of nav.querySelectorAll('a[data-page]')){
   const key=a.dataset.page;
@@ -384,7 +390,17 @@ function render(){
  document.body.classList.toggle('on-catalogue-home',route.page==='home');
  if(route.page!=='home'&&headerSearch&&!headerSearch.contains(globalSearch))headerSearch.append(globalSearch);
  document.title=(pages[route.page]?.[0]??'查閱資料')+'｜樂園資料庫';
- if(route.page==='home')home();else if(route.page==='entry')detail(route.id);else if(route.page==='maps')maps();else if(route.page==='coverage')coverage();else if(route.page==='search'||pages[route.page])listPage(route.page);else notFound();
+ if(starTool){
+  const param=route.params.get('stage'),stage=['0','1','2'].includes(param)?Number(param):0;
+  const trail=[['任務攻略','#/quests']];
+  if(['0','1','2'].includes(param))trail.push([['一轉任務','二轉任務','三轉任務'][stage],'#/entry/'+['quest-adventurer','quest-explorer','quest-hero'][stage]]);
+  main.innerHTML=crumb([...trail,['轉職等級計算機']])+starTool.panel(stage);
+  starTool.sync(main.querySelector('.star-plan form'));document.title='轉職等級計算機｜樂園資料庫';
+ }else if(route.page==='changelog'&&window.LS2Changelog){
+  main.innerHTML=crumb([['網站更新紀錄']])+head('網站更新紀錄','按日期查閱已上線的功能與資料更新。')+window.LS2Changelog.render();
+  main.querySelector('h1').id='changelog-title';
+  document.title='網站更新紀錄｜樂園資料庫';
+ }else if(route.page==='home')home();else if(route.page==='entry')detail(route.id);else if(route.page==='maps')maps();else if(route.page==='coverage')coverage();else if(route.page==='search'||pages[route.page])listPage(route.page);else notFound();
  activePath=atlas?'maps-detail':route.page;document.getElementById('live').textContent=main.querySelector('h1')?.textContent??'';
 }
 const headerSearch=document.getElementById('header-search-slot'), globalSearch=document.getElementById('global-search'), query=document.getElementById('global-q'), quickPanel=document.getElementById('quick-search'), quickStatus=document.getElementById('quick-search-status');

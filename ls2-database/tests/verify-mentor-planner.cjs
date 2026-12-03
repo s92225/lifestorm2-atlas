@@ -15,7 +15,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
   assert.ok(await $('.mg-stage').isVisible());await $('[data-mapmode="route"]').click();
   assert.ok(await $('.mentor-route-port').isVisible());assert.ok(!await $('.mentor-figure').isVisible());
   await p.screenshot({path:path.join(out,'mentor-desktop.png')});
-  const options=await goal.locator('option').evaluateAll(nodes=>nodes.map(n=>[n.value,n.label]));
+  const options=await goal.locator('option:not([value=""])').evaluateAll(nodes=>nodes.map(n=>[n.value,n.label]));
   assert.equal(options.length,19);
   await details.locator('summary').click();
   for(const [id,skill] of options){
@@ -28,7 +28,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
     assert.deepEqual(rows.slice(-3),tail);
     await $('[data-mapmode="terrain"]').click();
     for(const [j,station] of tail.entries())assert.equal(await $('[data-geo-pin="'+station+'"] b').innerText(),String(17+j));
-    await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
+    await $('.mentor-reference > summary').click();await $('[data-mapmode="original"]').click();
     for(const [j,station] of tail.entries())assert.equal(await $('[data-hot="'+station+'"] span').textContent(),String(17+j));
     await $('[data-mapmode="route"]').click();await info();
    }
@@ -39,7 +39,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    assert.ok(await $('.mentor-portraits img').evaluateAll(ims=>Promise.all(ims.map(im=>im.decode().then(()=>im.naturalWidth>0))).then(xs=>xs.every(Boolean))));
    await $('[data-resume]').click();assert.equal(await $('.mentor-stationhead b').innerText(),'01');
   }
-  await dismiss();await details.locator('summary').click();await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
+  await dismiss();await details.locator('summary').click();await $('.mentor-reference > summary').click();await $('[data-mapmode="original"]').click();
   const visited=new Set();
   for(const [key,n] of [['island',4],['mainland',17]]){
    await $('[data-plate="'+key+'"]').click();await $('[data-scale="fit"]').click();
@@ -60,10 +60,10 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
   await $('[data-scale="fit"]').click();assert.equal(await w(),fit);
   await goal.selectOption('bow');await info();await $('[data-resume]').click();await $('.mentor-check input').check();
   assert.match(await $('.mentor-count').innerText(),/1 \/ 19/);
-  await p.reload();await info();assert.ok(await $('.mentor-check input').isChecked());assert.equal(await goal.inputValue(),'bow');
+  await p.reload();await $('.mentor-continue').click();await info();assert.ok(await $('.mentor-check input').isChecked());assert.equal(await goal.inputValue(),'bow');
   await $('[data-end]').click();await $('[data-resume]').click();assert.equal(await $('.mentor-stationhead b').innerText(),'02');
   await goal.selectOption('sword');await info();await $('.mentor-floor').click();await p.waitForURL(/#\/maps\/b3$/);assert.equal(await $('#mentor-planner').count(),0);
-  await p.goBack();await goal.waitFor();assert.equal(await goal.inputValue(),'sword');
+  await p.goBack();await $('.mentor-continue').click();await goal.waitFor();assert.equal(await goal.inputValue(),'sword');
   await goal.selectOption('ferry');await info();assert.match(await $('.mentor-place').innerText(),/船上.*沒有固定陸地座標/s);
   await goal.selectOption('mage');await info();assert.match(await $('.mentor-tip').innerText(),/無法從初始島步行/);await dismiss();
   for(const width of [320,390,768,1355]){
@@ -75,7 +75,7 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    await dismiss();await details.locator('summary').click();
    if(width===390){await goal.selectOption('bow');await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:path.join(out,'mentor-mobile.png'),fullPage:true});}
   }
-  await p.goto(base+'#/entry/quest-explorer');await p.locator('#mentor-goal').selectOption('bow');await goal.selectOption('monk');await $('.mentor-reference summary').click();await $('[data-mapmode="original"]').click();
+  await p.goto(base+'#/entry/quest-explorer');await p.locator('#mentor-goal').selectOption('bow');await goal.selectOption('monk');await $('.mentor-reference > summary').click();await $('[data-mapmode="original"]').click();
   await $('[data-hot="monk"]').focus();await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.hot),'monk');assert.equal(await $('.mentor-identity h3').innerText(),'武鬥家');
   assert.deepEqual(errors,[]);

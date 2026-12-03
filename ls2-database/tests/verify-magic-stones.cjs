@@ -22,7 +22,7 @@ fs.mkdirSync(out,{recursive:true});
   p.on('request',r=>{if(r.url().match(/^https?:/)&&!r.url().startsWith(new URL(url).origin+'/'))external.push(r.url());});
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
   p.on('pageerror',r=>errors.push(r.message));
-  const gem=p.getByRole('link',{name:'魔石',exact:true}), selection=p.locator('#inspector'), results=p.locator('.record');
+  const gem=p.locator('#catalogue-directory a[href="#/catalogue/magic-stones"]'), selection=p.locator('#inspector'), results=p.locator('.record');
   async function picture(name){
    await p.evaluate(async()=>{await document.fonts.ready;for(const img of document.querySelectorAll('#atlas-home img'))if(img.checkVisibility())await img.decode();});
    await p.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});

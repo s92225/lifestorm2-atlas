@@ -23,7 +23,14 @@ const link=r=>{
  const key=entrances[r.id]?.map??archiveEntrances[r.id];
  return key?`#/maps/${key}?from=${r.region}&place=${r.id}`:`#/maps/place-${r.id}`;
 };
-const project=(asset,xy)=>[(32*(xy[0]+xy[1])-asset.origin[0])/asset.divisor,(Math.trunc(47*(xy[1]-xy[0])/2)-asset.origin[1])/asset.divisor];
+const halfTile=[32,23.5];
+const project=(asset,[east,south])=>[(halfTile[0]*(east+south)-asset.origin[0])/asset.divisor,(Math.trunc(halfTile[1]*(south-east))-asset.origin[1])/asset.divisor];
+function tileAt(asset,[x,y]){
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>=asset.width||y>=asset.height)return null;
+ const sum=(x*asset.divisor+asset.origin[0])/halfTile[0],diff=(y*asset.divisor+asset.origin[1])/halfTile[1];
+ const east=Math.round((sum-diff)/2),south=Math.round((sum+diff)/2),[x0,y0,x1,y1]=asset.crop;
+ return east>=x0&&south>=y0&&east<x1&&south<y1?[east,south]:null;
+}
 const localLink=r=>'#/maps/place-'+r.id;
 function shell(region,placeId){
  const local=placeId&&byId.get(placeId),r=data.regions[region];
@@ -35,10 +42,11 @@ function shell(region,placeId){
   <div class="world-stage" tabindex="0" aria-label="${e(local?local.title+'地面局部圖':r.title+'大地圖')}，方向鍵平移，+ 或 - 縮放，0 還原" aria-describedby="world-help">
    <img class="world-image" alt="${e(local?local.title+'地面入口周邊，非室內圖':r.title+'備份地面圖')}" draggable="false">
    <div class="world-pins" aria-label="地圖上的地點"></div>
+   <div class="world-coordinate"><span>地圖座標（約）</span><output aria-label="X 東、Y 南" aria-live="off">X — · Y —</output></div>
    <p class="world-image-error" hidden>底圖未能載入，仍可使用地點列表。</p>
   </div>
   <div class="world-controls" aria-label="地圖操作"><button type="button" data-map-action="in" aria-label="放大地圖" title="放大">+</button><button type="button" data-map-action="out" aria-label="縮小地圖" title="縮小">−</button><button type="button" data-map-action="reset" aria-label="還原地圖" title="還原">${icon('expand')}</button><span class="world-zoom" aria-live="off">100%</span><div class="world-pan-controls"><button type="button" data-map-action="left" aria-label="向左平移">←</button><button type="button" data-map-action="up" aria-label="向上平移">↑</button><button type="button" data-map-action="down" aria-label="向下平移">↓</button><button type="button" data-map-action="right" aria-label="向右平移">→</button></div></div>
-   <p id="world-help" class="world-help">${local?'地面入口周邊，並非建築或迷宮內部圖。':'選取標記可查看詳情；點選數字可放大附近的地點。'}<span>拖移／滾輪或雙指縮放</span></p>
+   <p id="world-help" class="world-help">${local?'地面入口周邊，並非建築或迷宮內部圖。':'選取標記可查看詳情；點選數字可放大附近的地點。'}<span>移動游標或輕點查座標 · 滾輪或雙指縮放</span></p>
  </div>
  ${!local?'<aside class="world-inspector" id="place-inspector" aria-labelledby="place-inspector-title" hidden></aside>':''}
  ${local?`<aside class="world-local-info"><span class="world-kind">${icon(typeIcon[type(local)])}地面局部圖 · ${data.places[local.id].mapId}.dat</span><h2>${e(local.title)}</h2><p class="world-xy">${icon('pin')}東 ${local.xy[0]} · 南 ${local.xy[1]}</p><p>${e(local.summary)}</p>${entrances[local.id]?`<a class="primary" href="${link(local)}">${icon('cave')}進入${entrances[local.id].map==='sea-tunnel'?'海底隧道':'地下迷宮'} ${icon('arrow')}</a>${entrances[local.id].note?`<p class="world-caution">${e(entrances[local.id].note)}</p>`:''}`:archiveEntrances[local.id]?`<p><a class="primary" href="${link(local)}">${icon('image')}查看洞內攻略圖 ${icon('arrow')}</a></p>`:`<p class="world-caution">${type(local)==='village'?'村落建築的室內圖未配對；目前展示地面入口一帶。':'此地內部圖未確認；目前只有入口周邊。'}</p>`}${local.status==='conflict'?'<p class="world-caution">確切座標尚未確認；圖針僅供定位參考。</p>':''}${!data.places[local.id].hasGroundAtCoordinate?'<p class="world-caution">此落點在備份中沒有地面圖塊；不能視為已驗證位置。</p>':''}<a class="secondary" href="#/entry/${local.id}">相關任務與物品 ${icon('arrow')}</a><a class="world-return" href="#/maps?region=${region}&focus=${local.id}">${icon('map')}返回${e(r.title)}大地圖</a></aside>`:
@@ -52,7 +60,7 @@ function mount(root,options={}){
  const closeMore=ev=>{if(more?.open&&!more.contains(ev.target))more.open=false;};
  const escapeMore=ev=>{if(ev.key==='Escape'&&more?.open){more.open=false;more.querySelector('summary').focus();}};
  if(more){document.addEventListener('click',closeMore);document.addEventListener('keydown',escapeMore);}
- const stage=root.querySelector('.world-stage'),image=root.querySelector('.world-image'),pins=root.querySelector('.world-pins');
+ const stage=root.querySelector('.world-stage'),image=root.querySelector('.world-image'),pins=root.querySelector('.world-pins'),coordinate=root.querySelector('.world-coordinate output');
  const field=!place&&window.LS2WorldFieldmarks,layer=field&&['quest','transit'].includes(options.layer)?options.layer:'all';
  const fieldAll=field?field.marks.filter(m=>m.region===region&&(layer==='all'||m.layer===layer||(layer==='quest'&&m.id==='transit-ruine-0'))):[];
  let fieldSelected=fieldAll.find(m=>m.id===options.mark)?.id??null,fieldRows=[];
@@ -75,7 +83,7 @@ function mount(root,options={}){
   });
   for(const a of tools.querySelectorAll('.world-regions a')){const k=new URLSearchParams(a.hash.split('?')[1]).get('region');a.href=field.href(k,layer);}
   if(layer!=='all'){root.querySelector('.world-filter-label').hidden=true;root.querySelector('.world-place-list').open=true;}
-  root.querySelector('.world-list-note').textContent=layer==='transit'?'圖針只標示已確認的位置。渡船與地下道屬交通路段，並非即時傳送。':layer==='quest'?'兩張地圖合計十九位導師。船上、室內或座標未確認的導師，只標示附近地標。':'有文字的圖針代表傳送點或任務地點；數字圓點表示附近有多個一般地點。';
+  root.querySelector('.world-list-note').textContent=layer==='transit'?'圖針標示交通地標，不一定是實際登船或傳送的位置。':layer==='quest'?'兩張地圖合計十九位導師。船上、室內或座標未確認的導師，只標示附近地標。':'有文字的圖針代表傳送點或任務地點；數字圓點表示附近有多個一般地點。';
   if(layer!=='all')root.querySelector('.world-place-list summary span').textContent=layer==='quest'?'起點、導師與傳送':'傳送與交通標記';
   root.querySelector('#world-help').firstChild.textContent=layer==='all'?'選取圖針可查看詳情；點選數字圓點可放大。':layer==='transit'?'虛線連接同區交通地標，並非步行路線。選取虛線或標記以突顯接駁。':'引線連接標籤與地點，不代表步行路線。選取圖針可查看詳情。';
   root.querySelector('#world-q').placeholder=layer==='quest'?'導師、技能或座標…':layer==='transit'?'傳送點、目的地或座標…':'地名、傳送、砂時鐘或座標…';
@@ -86,12 +94,21 @@ function mount(root,options={}){
  const inspector=root.querySelector('.world-inspector'),preferred=options.focus??history.state?.ls2MapSelection;
  const canPreview=id=>id===dojo.id||id===quickItem.vendorId;
  let selected=!place&&!fieldSelected&&layer==='all'&&canPreview(preferred)&&byId.get(preferred)?.region===region?preferred:null;
- let filtered=all,q='',kind='',focus=selected??options.focus??place?.id,dead=false,dragged=false,raf=0;
+ let filtered=all,q='',kind='',focus=selected??options.focus??place?.id,dead=false,dragged=false,raf=0,hoverPoint=null;
  image.width=asset.width;image.height=asset.height;image.src=asset.src;
  image.addEventListener('error',()=>{root.querySelector('.world-image-error').hidden=false;});
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  function save(){states.set(key,{zoom,cx,cy});}
  function transform(){const scale=fit*zoom;return {scale,tx:width/2-cx*scale,ty:height/2-cy*scale};}
+ function readCoordinate({x,y}){
+  const b=stage.getBoundingClientRect(),sx=x-b.left-stage.clientLeft,sy=y-b.top-stage.clientTop;
+  const {scale,tx,ty}=transform();
+  const xy=image.naturalWidth&&sx>=0&&sy>=0&&sx<stage.clientWidth&&sy<stage.clientHeight?
+   tileAt(asset,[(sx-tx)/scale,(sy-ty)/scale]):null;
+  const value=xy?`X ${xy[0]} · Y ${xy[1]}`:'X — · Y —';
+  if(coordinate.value!==value)coordinate.value=value;
+ }
+ image.addEventListener('load',()=>{if(hoverPoint)readCoordinate(hoverPoint);});
  function labelFor(r){return `${title(r)}，${typeName[type(r)]}，東 ${r.xy[0]} 南 ${r.xy[1]}${r.status==='conflict'?'，舊座標有分歧':''}`;}
  function redraw(){
   if(dead||!width||!height)return;
@@ -152,6 +169,7 @@ function mount(root,options={}){
   if(active)pins.querySelector(`[data-world-id="${CSS.escape(active)}"]`)?.focus({preventScroll:true});
   const visibleMarks=layer==='quest'&&!q&&!root.querySelector('.wf-all-marks').checked?fieldRows.filter(m=>m.id==='sand-clock-start'||m.id===fieldSelected):fieldRows;
   if(field)field.paint(fieldHost,visibleMarks,xy=>{const [x,y]=project(asset,xy);return [x*scale+tx,y*scale+ty];},width,height,fieldSelected,groups,layer);
+  if(hoverPoint)readCoordinate(hoverPoint);
   save();
  }
  function requestDraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redraw();});}
@@ -174,7 +192,7 @@ function mount(root,options={}){
    inspector.hidden=false;
    const route=m.route&&field.routes[m.route],other=route?.nodes[1-m.side],otherKey=other?.region==='island'?'londinia':'grenia';
    inspector.innerHTML=`<div class="inspector-heading"><div><h2 id="place-inspector-title" tabindex="-1">${e(m.name)}</h2><p>${icon(m.icon)}${e(m.tag)}</p></div><button class="inspector-close" type="button" aria-label="收起地點快覽">${icon('close')}</button></div>
-    <p class="wf-xy">東 ${m.xy[0]}　南 ${m.xy[1]}</p>${route?`<p class="wf-destination"><b>${e(route.name)}</b></p>${layer==='transit'&&!other?.xy?'<small>落點未確認，不繪連線。</small>':layer==='transit'&&otherKey!==region?'<small>跨區接駁；請切換地圖查看另一端。</small>':''}`:''}<p>${e(m.note)}</p>
+    ${m.approximate?'':`<p class="wf-xy">東 ${m.xy[0]}　南 ${m.xy[1]}${m.kind==='approximate'?'（約）':''}</p>`}${route?`<p class="wf-destination"><b>${e(route.name)}</b></p>${layer==='transit'&&!other?.xy?'<small>落點未確認，不繪連線。</small>':layer==='transit'&&otherKey!==region?'<small>跨區接駁；請切換地圖查看另一端。</small>':''}`:''}<p>${e(m.note)}</p>
     ${other?(other.xy?`<a class="inspector-secondary" href="${field.href(otherKey,'transit','transit-'+m.route+'-'+(1-m.side))}">地圖定位${m.side?'出發地':'另一端'}：${e(other.label)} ${icon('target')}</a>`:`<p class="wf-missing">${e(other.label)}：抵達位置未確認，地圖不設標記。</p>`):''}
     ${m.shared?`<a class="inspector-secondary" href="${field.href(region,'transit',m.shared)}">${icon('portal')}查看此傳送點的目的地 ${icon('arrow')}</a>`:''}
     <a class="inspector-secondary" href="${e(m.url)}">${e(m.cta)} ${icon('arrow')}</a><details class="wf-sources"><summary>備註：標記來源</summary>${m.refs.map(k=>`<a href="${e(field.sources[k][1])}" target="_blank" rel="noopener noreferrer">${e(field.sources[k][0])}</a>`).join(' · ')}</details>`;
@@ -220,14 +238,23 @@ function mount(root,options={}){
  },{passive:false});
  const pointers=new Map();let pinch=null;
  stage.addEventListener('pointerdown',event=>{if(event.button!==0&&event.pointerType==='mouse')return;dragged=false;pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});if(!event.target.closest('a,button,[data-anchor-field]'))stage.setPointerCapture(event.pointerId);});
+ stage.addEventListener('pointerleave',()=>{hoverPoint=null;});
  stage.addEventListener('pointermove',event=>{
-  const before=pointers.get(event.pointerId);if(!before)return;const now={x:event.clientX,y:event.clientY};pointers.set(event.pointerId,now);
+  const now={x:event.clientX,y:event.clientY};
+  if(event.pointerType!=='touch'){hoverPoint=now;readCoordinate(now);}
+  const before=pointers.get(event.pointerId);if(!before)return;pointers.set(event.pointerId,now);
   if(pointers.size===2){const [a,b]=[...pointers.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){const bounds=stage.getBoundingClientRect();zoomAt(distance/pinch,(a.x+b.x)/2-bounds.left,(a.y+b.y)/2-bounds.top);}pinch=distance;dragged=true;return;}
   const dx=now.x-before.x,dy=now.y-before.y;if(!dragged&&Math.hypot(dx,dy)<3)return;
   dragged=true;cx-=dx/(fit*zoom);cy-=dy/(fit*zoom);requestDraw();
  });
  function end(event){pointers.delete(event.pointerId);pinch=null;}
- stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);stage.addEventListener('lostpointercapture',end);
+ stage.addEventListener('pointerup',event=>{
+  if(event.pointerType==='touch'&&event.isPrimary&&pointers.has(event.pointerId)&&pointers.size===1&&!dragged){
+   hoverPoint=null;readCoordinate({x:event.clientX,y:event.clientY});
+  }
+  end(event);
+ });
+ stage.addEventListener('pointercancel',end);stage.addEventListener('lostpointercapture',end);
  window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
  stage.addEventListener('click',event=>{if(dragged){event.preventDefault();event.stopPropagation();dragged=false;}},true);
  let updateDirectory;
@@ -259,5 +286,5 @@ function mount(root,options={}){
  drawPreview();
  return {destroy(){save();dead=true;observer.disconnect();cancelAnimationFrame(raf);pointers.clear();document.removeEventListener('click',closeMore);document.removeEventListener('keydown',escapeMore);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);},reset,project:xy=>project(asset,xy)};
 }
-window.LS2World={mount,data,records,byId,entrances,type,title,link,localLink,project};
+window.LS2World={mount,data,records,byId,entrances,type,title,link,localLink,project,tileAt};
 })();

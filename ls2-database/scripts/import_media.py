@@ -26,6 +26,7 @@ for number,key in [(1,'bow'),(2,'claw'),(3,'staff'),(4,'axe'),(5,'spear'),(6,'sw
         if any(c.find('table') for c in cs):continue
         values=[tidy(c.get_text(' ',strip=True)) for c in cs]
         if len(values)==1 and '裝備' in values[0]:
+            # Keep the legacy ID tier here; the claw table's 青色 retained the prior ID tier.
             m=re.search(r'(白|黃|紫|藍)色',values[0])
             if m:tier=m[1]+'色'
         if len(values) not in (4,5) or not tier:continue

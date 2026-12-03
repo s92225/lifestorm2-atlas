@@ -14,6 +14,8 @@ cache=Path(args.cache);cache.mkdir(parents=True,exist_ok=True)
 root=Path(__file__).resolve().parents[1]
 base='https://omega.idv.tw/gif/LIFESTORM2/lifestorm2.tw.to/'
 reports=[];weapons=[];places=[]
+# Player correction: preserve the original headings and previously published IDs.
+STAFF_TIER_CORRECTIONS={'探險者裝備(黃色)':'紫色','勇者裝備(黃色)':'藍色'}
 def clean(s):return re.sub(r'\s+',' ',s).strip()
 def fetch(path):
     target=cache/path.replace('/','_')
@@ -25,14 +27,18 @@ def fetch(path):
 
 for number,family,key in [(1,'弓','bow'),(2,'爪','claw'),(3,'杖','staff'),(4,'斧','axe'),(5,'槍','spear'),(6,'劍','sword')]:
     path=f'004/004a-{number}.html';soup,digest=fetch(path)
-    tier='';tierRaw='';rows=[]
+    tier='';tierRaw='';idTier='';rows=[]
     for tr in soup.find_all('tr'):
         cells=tr.find_all(['td','th'],recursive=False)
         if any(c.find('table') for c in cells):continue
         values=[clean(c.get_text(' ',strip=True)) for c in cells]
         if len(values)==1 and '裝備' in values[0]:
-            m=re.search(r'(白|黃|紫|藍)色',values[0])
-            if m:tier=m[1]+'色';tierRaw=values[0]
+            m=re.search(r'(白|黃|紫|藍|青)色',values[0])
+            if m:
+                tier=('藍' if m[1]=='青' else m[1])+'色'
+                tierRaw=values[0]
+                # Preserve published IDs and artwork keys for the claw table's 青色 section.
+                if m[1]!='青':idTier=tier
         if len(values) not in (4,5) or not tier:continue
         if len(values)==5:values=values[1:]
         name,price,stats,notes=values
@@ -40,10 +46,13 @@ for number,family,key in [(1,'弓','bow'),(2,'爪','claw'),(3,'杖','staff'),(4,
         if name in ('名稱',''):continue
         if price and not re.search(r'G|賣|売|\?|^\d+$',price,re.I):continue
         if not price and not re.search(r'ATK|攻',stats,re.I):continue
-        # Basic factual columns; source prose/obtaining instructions are NOT copied.
-        row={'title':name,'family':family,'source':'weapon-'+key,'tier':tier,'tierOriginal':tierRaw,
+        # Keep source prose in the research cache. Published weapon-note summaries
+        # are keyed to these rows in wind-weapon-notes-data.js / wind-staff-notes.js.
+        correction=STAFF_TIER_CORRECTIONS.get(tierRaw) if key=='staff' else None
+        row={'title':name,'family':family,'source':'weapon-'+key,'tier':correction or tier,'tierOriginal':tierRaw,
              'price':price if price not in ('?','') else None,'stats':stats if stats!='?' else None,
-             'id':'weapon-'+key+'-'+hashlib.sha256((tier+'|'+name).encode()).hexdigest()[:10]}
+             'id':'weapon-'+key+'-'+hashlib.sha256((idTier+'|'+name).encode()).hexdigest()[:10]}
+        if correction:row['tierCorrection']='player'
         rows.append(row)
     assert rows and len(set(r['id'] for r in rows))==len(rows),(path,'empty or duplicate')
     weapons.extend(rows)

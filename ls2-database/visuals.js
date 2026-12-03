@@ -6,13 +6,13 @@
  const icon=n=>`<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
  const weaponIcons={'弓':'bow','劍':'sword','槍':'spear','斧':'axe','杖':'wand','爪':'claw'};
  function categoryIcon(r){
-  if(r.equipment)return weaponIcons[r.equipment.family];
+  if(r.equipment)return weaponIcons[r.equipment.family]??"book";
   if(r.kind==='item')return /信|證/.test(r.title)?'letter':/礦|魚鱗|石|珠/.test(r.title)?'gem':'box';
   if(r.kind==='place'&&/迷宮|洞|礦|隧道/.test(r.title))return 'cave';
   return db.types[r.kind]?.icon??'image';
  }
  function context(r){
-  if(r.art)return {kind:'sprite',src:r.art.src,caption:'物品外觀',source:r.art.page,width:r.art.width,height:r.art.height};
+  if(r.art)return {kind:'sprite',src:r.art.src,caption:r.art.caption??'物品外觀',source:r.art.page,width:r.art.width,height:r.art.height};
   const ground=r.kind==='place'&&window.LS2WorldData?.places[r.id];
   if(ground?.hasGroundAtCoordinate)return {kind:'ground',src:ground.src,caption:'地面入口周邊 · 非室內圖',width:ground.width,height:ground.height};
   const map=window.atlasRoutes.find(m=>r.kind==='map'?m.key===r.map:r.mapId===m.id||r.map===m.key);
@@ -39,7 +39,10 @@
   const ability=quick?handbookItem.attack:q.stats??'未記錄',price=quick?handbookItem.price:q.price??'未記錄';
   const localizedPrice=price==='非売品'?'非賣品':price;
   const values=[[quick?'攻擊':'能力',ability==='無し'?'無':ability],[quick?'售價':'價格',localizedPrice]];
-  const originalFields=[['武器類型',q.family],['原表裝備色階',q.tier+' · '+q.tierOriginal],['原表價格',q.price??'未記錄'],['原表能力',q.stats??'未記錄'],...(r.facts??[])];
+  const tiers=q.tierCorrection==='player'
+   ?[['原表裝備色階',q.tierOriginal],['色階更正','依玩家更正：'+q.tier]]
+   :q.tier?[['原表裝備色階',q.tier+' · '+q.tierOriginal]]:[];
+  const originalFields=[[r.armor?'防具類型':'武器類型',q.family],...tiers,['原表價格',q.price??'未記錄'],['原表能力',q.stats??'未記錄'],...(r.facts??[])];
   const compact=value=>String(value).replace(/\s/g,'');
   const priceKey=value=>compact(value).replace(/非売品/g,'非賣品').replace(/(?<=\d),(?=\d{3}(?:,\d{3})*(?:\.\d+)?(?:[^\d,]|$))/g,'');
   const statCodes={攻擊:'ATK',防禦:'DEF',體力:'HP',魔法力:'MP',力量:'STR',ATK:'ATK',DEF:'DEF',HP:'HP',MP:'MP',STR:'STR'};
@@ -58,13 +61,35 @@
   }))];
   return {values,supplementary,originalFields,uncertain};
  }
+ function acquisition(r,level='h3'){
+  const a=r.acquisition;if(!a)return '';
+  const source=a.source&&db.sources[a.source],noteHeading=level==='h2'?'h3':'h4',web=a.edition==='web';
+  return `<section class="item-acquisition"><${level}>取得方式</${level}>
+   ${web?'':'<p class="acquisition-rank">舊表裝備階級：'+e(a.rank)+(a.onlySword?' · 只限劍士':'')+'</p>'}
+   <dl>${a.methods.map(m=>`<div><dt>${e(m.kind)}</dt><dd>${m.link?`<a href="${e(m.link)}">${e(m.text)} <span aria-hidden="true">→</span></a>`:e(m.text)}</dd></div>`).join('')}</dl>
+   ${a.notes?.length?`<${noteHeading} class="acquisition-notes-title">裝備效果與備註</${noteHeading}><dl class="acquisition-notes">${a.notes.map(([label,text])=>`<div><dt>${e(label)}</dt><dd>${e(text)}</dd></div>`).join('')}</dl>`:''}
+   ${a.notice?`<p class="caution">${e(a.notice)}</p>`:''}
+   ${a.sourceNotes?.length?`<details class="reference-disclosure"><summary>備註：來源差異</summary><ul>${a.sourceNotes.map(text=>`<li>${e(text)}</li>`).join('')}</ul></details>`:''}
+   ${source?`<p class="acquisition-rank"><a href="${e(source.url)}" target="_blank" rel="noopener noreferrer">查看原表備註 ${icon('external')}</a></p>`:''}
+   ${a.image?`<a class="acquisition-art" href="${e(a.image.src)}" target="_blank" rel="noopener"><img src="${e(a.image.src)}" width="${a.image.width}" height="${a.image.height}" alt=""><span>查看《神兵利器》原圖<small>${a.title!==r.title?'舊表名稱：'+e(a.title):'樂園聖門網'}</small></span>${icon('external')}</a>`:
+    !web&&(!source||r.sources.includes('sacred-swords'))?`<p class="acquisition-rank">《神兵利器》未附這件裝備的圖片。</p>`:''}
+   <small class="acquisition-rank">${web?'網頁版玩家回報':'舊版攻略記錄'}${a.methods.some(m=>m.kind==='怪物掉落')?'；掉落率未確認':''}。</small>
+  </section>`;
+ }
+ function resistance(r,level='h3'){
+  const model=window.LS2Resistance,rows=model?.forItem(r)??[];if(!rows.length)return '';
+  return `<section class="resistance-detail"><${level}>魔法抗性</${level}><dl>
+   ${rows.map(row=>`<div><dt>${e(model.labels[row.type])}</dt><dd><strong>${row.percent!==null?`傷害 −${row.percent}%`:row.change==='up'?'抗性提高':'抗性降低'}</strong>
+    <small>${row.percent!==null?'玩家實測':row.type==='all'?'舊表記錄 · 涵蓋屬性及幅度未確認':'舊表記錄 · 幅度未確認'}</small></dd></div>`).join('')}
+  </dl></section>`;
+ }
  function feature(r){
   const c=context(r);if(!c)return '';
   if(c.kind==='ground')return `<figure class="entry-figure ground-figure"><a class="enlarge-image place-map-link world-record-cta" href="#/maps/place-${r.id}" aria-label="在互動地圖查看${e(r.title)}地面入口周邊"><img class="ground-art" src="${e(c.src)}" width="${c.width}" height="${c.height}" alt="${e(r.title)}地面入口周邊，非室內圖" decoding="async"><span class="expand-mark">${icon('map')}開啟地圖 ${icon('arrow')}</span><span class="media-error" hidden>圖片未能載入，可開啟互動地圖重試。</span></a><figcaption>${e(c.caption)}</figcaption></figure>`;
   const picture=c.kind==='map'?routeSVG(c.route):`<img class="${c.kind==='sprite'?'pixel-art':'region-art'}" src="${e(c.src)}" alt="${e(c.kind==='sprite'?r.title+'原網站配圖':'隆特尼亞區域圖')}" ${c.width?`width="${c.width}" height="${c.height}"`:''}>`;
   return `<figure class="entry-figure ${c.kind}-figure"><button class="enlarge-image" data-media="${r.id}" type="button" aria-label="放大${e(r.title)}圖片">${picture}<span class="expand-mark">${icon('expand')}</span><span class="media-error" hidden>圖片未能載入</span></button><figcaption>${e(c.caption)}</figcaption></figure>`;
  }
- window.LS2Visuals={categoryIcon,thumbnail,stats,equipmentDetails,feature,context,routeSVG,weaponIcons};
+ window.LS2Visuals={categoryIcon,thumbnail,stats,equipmentDetails,acquisition,resistance,feature,context,routeSVG,weaponIcons};
  const dialog=document.getElementById('image-dialog'),close=document.getElementById('close-image');let returnTo=null;
  document.addEventListener('click',event=>{
   const trigger=event.target.closest('[data-media]');if(!trigger)return;

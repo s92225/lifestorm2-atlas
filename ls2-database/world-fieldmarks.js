@@ -5,16 +5,16 @@
  const {regions}=window.LS2MentorGeography,marks=[];
  const questUrl='#/entry/quest-explorer';
  const href=(region,layer,mark)=>'#/maps?'+new URLSearchParams({region,...(layer==='all'?{}:{layer}),...(mark?{mark}:{})});
- const startMark={...start,region:'grenia',layer:'quest',icon:'hourglass',name:'砂時鐘任務・拉蘭王宮',overview:true,tag:'任務起點 · 城鎮地標',refs:['dock','kimo','wing'],aliases:'沙鐘 沙時鐘 沙中 砂鐘 計時沙 二轉 接任務 十九人技',cta:'查看十九位導師與建議路線',url:questUrl};
+ const startMark={...start,region:'grenia',layer:'quest',icon:'hourglass',name:'砂時鐘任務・拉蘭王宮',overview:true,tag:'任務起點 · '+start.coordinateLabel,refs:['dock','kimo','wing'],aliases:'沙鐘 沙時鐘 沙中 砂鐘 計時沙 二轉 接任務 十九人技',cta:'查看十九位導師與建議路線',url:questUrl};
  marks.push(startMark);
  for(const [k,r] of Object.entries(routes)){
   r.nodes.forEach((n,i)=>{
    if(!n.xy)return;
    const warp=r.type.includes('傳送'),id='transit-'+k+'-'+i,region=regions[n.region].key;
-   const labels={ruine:'魯伊涅傳送陣',maze:'大迷路・傳送上島',hut:i?'小屋・傳送到達':'森林傳送？',ferry:i?'初始島渡船':'拉蘭港渡船'};
-   marks.push({id,region,layer:'transit',xy:n.xy,label:labels[k]??n.label,name:n.label,icon:warp?'portal':r.type==='渡船'?'ship':'cave',
-    overview:warp||(k==='ferry'&&i===1),tag:r.type+' · '+(n.kind==='disputed'?'座標用途未確認':i===1&&r.dir==='→'?'目的地地標':k==='maze'?'解謎後・只標入口':'參考地標'),
-    aliases:r.name+' '+r.type+' '+n.label,route:k,side:i,note:r.entry,refs:r.refs,cta:'查看二轉接駁說明',url:questUrl+'?view=terrain&connection='+k+'&side='+i});
+   const labels={ruine:'魯伊涅傳送陣',maze:'大迷路・傳送上島',hut:i?'小屋・傳送到達':'森林傳送？',ferry:i?'初始之島渡船':'去初始之島',capital:i?n.label:'去索利爾'};
+   marks.push({id,region,layer:'transit',xy:n.xy,approximate:n.kind==='approximate',label:labels[k]??n.label,name:n.label,icon:warp?'portal':r.type==='渡船'?'ship':'cave',
+    overview:warp||(k==='ferry'&&i===1),tag:r.type+' · '+(n.kind==='disputed'?'座標用途未確認':n.kind==='approximate'?'碼頭約略位置':i===1&&r.dir==='→'?'目的地地標':k==='maze'?'解謎後・只標入口':'參考地標'),
+    aliases:[r.name,r.aliases,r.type,n.label].filter(Boolean).join(' '),route:k,side:i,note:r.entry,refs:r.refs,cta:'查看二轉接駁說明',url:questUrl+'?view=terrain&connection='+k+'&side='+i});
   });
  }
  for(const [plate,r] of Object.entries(regions)){

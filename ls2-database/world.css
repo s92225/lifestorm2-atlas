@@ -11,6 +11,8 @@
 @media(max-width:470px){.world-stage{height:330px}.world-regions a{padding:8px 10px}.world-regions a>.icon{display:none}.world-route-list{display:grid;justify-items:center;gap:0;line-height:1.4}.world-controls{gap:6px;padding:8px;flex-wrap:wrap}.world-controls button{width:44px;min-width:44px}.world-pan-controls{margin-left:auto;gap:4px}.world-pan-controls{width:100%;justify-content:flex-end}.world-pan-controls button{width:44px;min-width:44px;height:44px}.world-zoom{font-size:11px;min-width:36px}.world-stage .pin-disc{width:30px;height:30px}.world-local-info h2{font-size:19px}}
 @media(max-width:370px){.world-pan-controls{width:100%;justify-content:flex-end}.world-pan-controls button{width:44px;min-width:44px}.world-stage{height:330px}}
 @media(prefers-reduced-motion:reduce){.world-stage *{transition:none!important}}
+.world-coordinate{position:absolute;inset:auto auto 8px 8px;z-index:15;display:flex;align-items:baseline;gap:8px;max-width:calc(100% - 16px);padding:4px 8px;border:1px solid #8f9e93;border-radius:5px;background:#fffdf4;color:#1b3129;pointer-events:none;font-size:12px;line-height:1.5;white-space:nowrap}
+.world-coordinate output{font-variant-numeric:tabular-nums;font-weight:650}
 
 body:has(.world-shell) .page-head{padding-block:18px}body:has(.world-shell) .world-toolbar{margin-bottom:16px}
 

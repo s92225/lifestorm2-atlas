@@ -27,6 +27,18 @@ const make = (tag,className,txt) => {
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 let active=-1, record, surface, routeVisible=true, pinData=[], arrows=[], view, home, zoom=1, selection=null, layer=archival&&!passage?'terrain':'archive';
 const layerButtons=[];
+let branch=null;
+const routeMenu=make('label','b3-route-menu','選擇路線');
+const routeSelect=document.createElement('select');
+routeMenu.append(routeSelect);routeMenu.hidden=true;byId('guidance').before(routeMenu);
+const branchLinks=make('div','b3-route-links');
+const sourceText=root.querySelector('.sources p');
+const mainSourceText=sourceText.textContent;
+byId('source-link').after(branchLinks);
+routeSelect.addEventListener('change',()=>{
+  branch=record.branches.find(r=>r.key===routeSelect.value)||null;
+  applySurface();say('已切換：'+(branch?.label||'穿城主線'));
+});
 if(gallery){
   root.classList.add('atlas-guide-maps');
   root.querySelector('.floor-rail .section-label').textContent=floorViewer?'鬥鷲門樓層':'同組圖檔';
@@ -274,23 +286,41 @@ function applySurface(){
   byId('map-error').hidden=true;
   image.setAttribute('href',surface.src??'../interactive-map/tiles/'+record.id+'.webp');
   pinData=[];pins.replaceChildren();byId('endpoints').replaceChildren();
+  if(record.branches){
+    byId('guidance').textContent=branch?.guidance||record.guidance;
+    byId('notice').hidden=false;
+    byId('notice').textContent=branch?'紅線按遊戲地形可行格推算，未經真人實走；標記是舊攻略狩獵區參考，不是固定出怪或掉落點。':record.notice;
+    if(branch)byId('map-svg-title').textContent=record.mapName+'：從 B2 西側入口前往'+branch.label;
+    sourceText.textContent=branch?'區域座標來自舊攻略；路線使用遊戲公開 1005 地圖的可行格，不包含即時怪物或其他角色。':mainSourceText;
+  }
   if(passage){
     for(const m of record.landmarks)point(m.key,m.name,m[layer],m.xy,m.key==='hut'?'home':'pin');
   }else if(!gallery||floorViewer){
-    point('entry',record.enter,surface.start,record.entry);
-    point('exit',record.leave,surface.end,record.exit);
+    point('entry',record.enter,branch?record.branchStart:surface.start,record.entry);
+    if(!branch)point('exit',record.leave,surface.end,record.exit);
+    for(const m of branch?.pins??(record.branches||[]).map(r=>r.pins[0]))
+      point(m.key,m.title,m.pixel,m.xy,'pin');
   }
   // The full ink trace is in guide-image coordinates. Never project it onto the DAT.
   const sourceRoute=passage&&layer==='archive';
   if(passage)toggle.setAttribute('aria-label',sourceRoute?'強調原圖紅線':'顯示對位紅線');
   if(sourceRoute){toggle.hidden=false;byId('notice').textContent='箭頭沿原圖紅線指示方向。關閉強調後仍可看見原圖上的細線。';}
-  paintRoute(sourceRoute?record.archiveWalking:traced?verifiedSegments:record.walking);
+  paintRoute(branch?branch.walking:sourceRoute?record.archiveWalking:traced?verifiedSegments:record.walking);
   measureFit();
 }
 function go(index,{updateURL=true,moveFocus=false}={}) {
   if(index<0 || index>=records.length || index===active) return;
   active=index;
   record=records[index];
+  branch=null;routeMenu.hidden=!record.branches;routeSelect.replaceChildren();branchLinks.replaceChildren();
+  if(!layered&&!gallery)sourceText.textContent=mainSourceText;
+  if(record.branches){
+    routeSelect.add(new Option('穿城主線','main'));
+    for(const b of record.branches)routeSelect.add(new Option(b.label,b.key));
+    for(const [label,url] of record.branchSources){
+      const link=make('a','',label+' ↗');link.href=url;link.target='_blank';link.rel='noopener noreferrer';branchLinks.append(link);
+    }
+  }
   view=null;
   zoom=1;
   selection=null;

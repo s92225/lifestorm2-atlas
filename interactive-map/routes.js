@@ -1,5 +1,17 @@
 (() => {
   const oldGuide = 'https://omega.idv.tw/gif/LIFESTORM2/ls2hk/down/';
+  // Reader 1005 image: 1:16 isometric projection, cropped at (6,36).
+  const b3Pixel=([e,s])=>[2*(e+s)+2,23.5*(s-e)/16+412.625];
+  const b3Gems=[
+    {key:'air',label:'AIR 珠 · 迷宮蜘蛛',pins:[
+      ['air','AIR 珠 · 蜘蛛區',[67,85]],['air-alt','AIR 珠 · 另一舊記錄',[53,83]]],
+      guidance:'由 B2 西側入口循紅線前往迷宮蜘蛛區。疾風魔石由迷宮蜘蛛掉落；另一份攻略記作東 53、南 83。',
+      turns:[[135,252],[135,253],[84,253],[84,246],[67,246],[67,239],[55,239],[55,219],[39,219],[39,189],[35,189],[35,186],[21,186],[21,160],[24,160],[24,65],[69,65],[69,85],[67,85]]},
+    {key:'ice',label:'冰珠 · 冰宮',pins:[['ice','冰珠 · 冰宮',[275,265]]],
+      guidance:'由 B2 西側入口循紅線前往冰宮的舊攻略參考位置。冰雪魔石由隱形敵人掉落，可帶千里眼協助尋找。',
+      turns:[[135,252],[118,252],[118,240],[132,240],[132,211],[105,211],[105,166],[124,166],[124,141],[192,141],[192,150],[210,150],[210,140],[263,140],[263,137],[280,137],[280,154],[274,154],[274,205],[284,205],[284,232],[280,232],[280,269],[275,269],[275,265]]}
+  ].map(({turns,pins,...r})=>({...r,walking:[{points:turns.map(b3Pixel),gap:false}],
+    pins:pins.map(([key,title,xy])=>({key,title,xy,pixel:b3Pixel(xy)}))}));
   const records = [
     {
       key:'b1-west', id:1003, label:'B1 西側', mapName:'地下一樓・西側',
@@ -15,7 +27,11 @@
       key:'b3', id:1005, label:'B3 地底都市', mapName:'地下三樓・依克與席翁',
       guidance:'從依克一帶出發，沿紅線穿過地底都市，前往 B2 東側的出口。',
       enter:'由 B2 西側進入', entry:[135,252], leave:'往 B2 東側', exit:[175,106], ref:'sion.jpg',
-      notice:'出口的東座標相差一格，確切位置尚未確認。'
+      notice:'出口的東座標相差一格，確切位置尚未確認。',
+      branches:b3Gems,branchStart:b3Pixel([135,252]),
+      branchSources:[['遊戲碼頭 · 魔石取得方式','https://omega.idv.tw/gif/LIFESTORM2/ls2-mickis/lsdata/lsprecious1.html'],
+        ['海底隧道舊帖 · 區域座標','https://omega.idv.tw/kdb120/viewthread.php?threadid=4364&page=1&viewm=#post13014'],
+        ['遊戲公開地圖 · 1005','https://retrogamedeck.com/lifestorm2/play/assets/maps/1005-1a081a01cf5409db430da99d0d3cc1945ea95b139146b08c3306e19393f09b86.json']]
     },
     {
       key:'b2-east', id:1002, label:'B2 東側', mapName:'地下二樓・東側',

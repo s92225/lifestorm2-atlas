@@ -60,9 +60,17 @@
  add('quest-explorer','升階：冒險者 → 探險家',rank,'領取砂時鐘後，須在遊戲內七日內拜訪十九位技能師。最後拜訪的導師決定新技能。',['先到拉蘭王宮內尋找二轉神官，領取砂時鐘。','在遊戲內七日之內拜訪十九位技能師，用砂時鐘查人數及剩餘時間。','將想學的第四個技能留到最後；例如弓術老師只在日間出現。'],['dock-ranks','kimo-ranks','wind-ranks'],{
   region:'between',aliases:['二轉','19人技','十九人技','計時沙','砂時鐘','沙時鐘','沙鐘','砂鐘','二轉建議路線'],facts:[['限期','遊戲內七日，並非現實七日。']],related:['quest-adventurer','sand-clock','quest-hero','ranks'],
   accounts:[['dock-ranks','武鬥家嚴爪：魯波依 (133,311)。'],['wind-ranks','同一技能師記作 (123,311)。'],['kimo-ranks','日間記作 (122,315)，夜間不在。完整十九人日夜表見這份來源。']]});
- add('quest-hero','升階：探險家 → 勇者',rank,'擊敗黑島或白島其中一位支配者後，返回王宮即可升階，無須完成兩條路線。',['黑島線：由法修拉洞窟過守衛，夜間入時空門。經黑之神殿、黑之塔去黑之間打闇之支配者。','白島線：經葛樊山脈通道，日間入時空門。由白島地下道轉往白之塔，在白之間打光之支配者。','完成其中一線後，返回拉蘭王宮與國王交談升階。'],['dock-ranks','kimo-ranks','title'],{
-  region:'between',aliases:['三轉','黑之島','白之島'],related:['quest-explorer','space-gem','ranks','quest-reaper-trail'],
-  accounts:[['dock-ranks','黑島戒指記作 ATK +100、DEF +100。'],['kimo-ranks','同名戒指記作 ATK +100、DEF −100。防禦值未定，不覆寫裝備原表。']]});
+ add('quest-hero','升階：探險家 → 勇者',rank,'黑島或白島只需完成其中一線。擊敗該線的支配者後，與拉蘭國王交談，才算完成三轉。',[
+  '夜間經法爾拉修洞窟前往黑之島，在黑之間擊敗闇之支配者。',
+  '或在日間經葛樊山脈通道前往白之島，在白之間擊敗光之支配者。',
+  '回拉蘭王宮與國王交談升階，再向魔女學習回村言靈。'
+ ],['dock-ranks','kimo-ranks','wind','title'],{
+  region:'between',aliases:['三轉','黑之島','白之島','黑之塔','白之塔','闇之支配者','光之支配者'],related:['quest-explorer','laran','space-gem','drop-white-tower-rufuasu','word-magic','ranks','quest-reaper-trail'],
+  accounts:[
+   ['dock-ranks','記為 70 級可轉，建議 80 級以上。黑之神殿入口為東 161、南 98，黑之塔入口為東 270、南 70。闇黑戒指記為 ATK +100、DEF +100。'],
+   ['kimo-ranks','同樣建議 80 級以上。黑之神殿入口另記為東 161、南 101，黑之塔入口為東 270、南 71；法爾拉修洞窟的東座標另記 224。戒指則記為 ATK +100、DEF −100。'],
+   ['wind','葛樊山脈通道兩端的南北口標法與《遊戲碼頭》相反；以兩端座標識別，不據名稱判斷方向。兩端地面位置不等於室內落點。']
+  ]});
  add('quest-warp-escort','護送歐耳龍・瓦普','勇者支線','將賽雷特地下神殿的老人帶到 B10 魔法陣，取得轉移之紋章。',['到賽雷特一側地下道，經 B1 樓梯上去尋找歐耳龍・瓦普。','答應護送時逐層往下走，保持近距離，並留意他的生命值及中毒狀態。','護送到 B10 魔法陣，再取得轉移之紋章。紋章的用途另見道具條目。'],[wing,'archive-emblem','items'],{
   region:'between',map:'temple-b1',aliases:['轉移徽章任務','轉移紋章任務'],related:['transfer-emblem','quest-hero'],facts:[['適用階級','勇者。']],
   accounts:[[wing,'B1 尋找樓梯的位置記作 (26,93)。'],['archive-emblem','論壇導航點是 (26,92) 附近，不視為 NPC 精確站位。']]});
@@ -113,12 +121,12 @@
  // Only explicit prerequisites belong here. Related entries alone do not imply a dependency.
  const requirements={
   'quest-cross':'完成冒險道場，取得太鼓判','quest-mine':'完成迪克的開店許可任務','quest-letter':'完成迪克的採礦任務',
-  'quest-adventurer':'見習生；舊版記錄為 30 級以上，須交光輝魚鱗','quest-explorer':'已升為冒險者','quest-hero':'已升為探險家',
+  'quest-adventurer':'見習生；舊版記錄為 30 級以上，須交光輝魚鱗','quest-explorer':'已升為冒險者','quest-hero':'已升為探險家；有 70 級可三轉的舊記錄，現行門檻未確認',
   'quest-reaper-rescue':'完成死神任務：追跡篇','quest-reaper-finale':'完成死神任務：救國篇'
  };
  const outcomes={
   'quest-cross':'可前往拉蘭（交通路線）','quest-dojo':'冒險師匠太鼓判；開放地下迷宮','quest-kelly':'2,000 或 3,000 G（舊表有差異）',
-  'quest-adventurer':'升為冒險者','quest-explorer':'升為探險家；新增第四項技能','quest-hero':'升為勇者；稱號視支線而定',
+  'quest-adventurer':'升為冒險者','quest-explorer':'升為探險家；新增第四項技能','quest-hero':'升為勇者；光或闇之繼承者。舊版記為 1,000,000 G',
   'quest-warp-escort':'轉移之紋章','quest-reaper-rescue':'討伐惡魔者；另有轉移飾物，名稱未確認'
  };
  for(const r of index.values())if(r.kind==='quest'){
@@ -130,18 +138,21 @@
  }
  const effects={
   'quest-adventurer':[
+   ['重練得星','玩家版本已實測：轉職後再次升至曾到過的整十級，仍可取得可分配的技能星。'],
    ['角色等級','降至 30 級（玩家提供版本）；舊版攻略另記為 15 級。','novice','dock-ranks'],
    ['能力值','舊版記錄顯示能力值下降；30 級版本的扣減方式尚未確認。','novice','dock-ranks'],
    ['技能星數','已取得的技能星數不變，無須重新累積。','dock-ranks','control']
   ],
   'quest-explorer':[
-   ['技能','保留原有三項技能。第 19 站拜訪的技能師決定新增的第四項技能。','wind-ranks','kimo-ranks'],
+   ['重練得星','玩家版本已實測：轉職後再次升至曾到過的整十級，仍可取得可分配的技能星。'],
+   ['技能','保留原有三項技能。第 19 站拜訪的導師決定新增的第四項技能。','wind-ranks','kimo-ranks'],
    ['角色等級','轉職前等級減半（玩家提供版本）。奇數等級的取整方式尚未確認。'],
    ['能力值','各項屬性的扣減幅度未確認；等級減半不等於能力值減半。','control']
   ],
   'quest-hero':[
-   ['角色等級','轉職前等級減半（玩家提供版本）。奇數等級的取整方式尚未確認。'],
-   ['能力值','各項屬性的扣減幅度未確認；等級減半不等於能力值減半。','control'],
+   ['重練得星','玩家版本已實測：轉職後再次升至曾到過的整十級，仍可取得可分配的技能星。'],
+   ['角色等級','三轉後等級減半，已確認。奇數等級如何取整尚未確認。'],
+   ['能力值','轉職後各項屬性的扣減幅度尚未確認；等級減半不等於能力值減半。','control'],
    ['稱號','黑、白兩島均可升為勇者。擊敗黑島支配者可獲「闇之繼承者」稱號；擊敗白島支配者則獲「光之繼承者」。','dock-ranks'],
    ['回村能力','升階後與國王身後的魔女交談，可學會勇者言靈，傳送至最後一次記錄位置的長老身旁。','kimo-ranks','dock-ranks']
   ]
@@ -158,13 +169,80 @@
  db.gaps.quest='已整理初始島差事、拉蘭公會委託、三次升階及死神三篇；活動委託、版本限定條件及獎品機率仍待核。';
  db.gaps.monster='已整理部分任務首領及已知掉落；未建立全怪物表或假定刷新點。';
  db.gaps.system='已補入通緝犯賞金兌換；各版本懸賞、技能與限時活動仍有缺項。';
- window.LS2QuestResearch={rankEffects(r,escape){
+ // Ordered floor transitions from the old quest guide, not verified walking lines.
+ // Coordinates are floor-local: descending and ascending can visit different parts of the same floor.
+ const heroRoutes=[
+  {key:'black',title:'黑島路線',when:'夜間入門',style:'適合物理近戰',
+   legs:[
+    ['冰原 → 黑之島','從法爾拉修洞窟（東 223–224、南 570）進入，通過洞窟內由守衛把守的階級門。從另一側（東 223、南 589）往右下，夜間進入時空門（東 180、南 697），往左上出口到黑之島（東 365、南 249）。'],
+    ['黑之神殿 → 黑之塔','到黑之神殿入口附近（東 161；南 98 或 101）。先下到最底層，再從另一側逐層上行。回到島上（東 113、南 81）後，前往黑之塔（東 270；南 70 或 71）。'],
+    ['黑之間 · 闇之支配者','黑之塔下至 B6 再折返上行，到 B4 的魔法陣。入陣前可先與回復石像交談。首領不受魔法傷害，建議由近戰隊員貼身攻擊。勝出後可獲「闇之繼承者」；掉落闇黑戒指，防禦值未確認。']
+   ],
+   maps:[['法爾拉修洞窟原圖','#/maps/archive-farumirazi-1'],['黑之島地圖',base+'ls2-mickis/lsdata/lsmap3s.html'],['黑之神殿原圖','#/maps/archive-black-temple-1'],['黑之塔原圖','#/maps/archive-black-tower-1']],
+   floors:[
+    ['黑之神殿',[
+     ['B1 下行','50,50','73,69'],['B2 下行','73,69','25,88'],['B3 下行','24,88','39,88'],['B4 下行','39,88','56,86'],
+     ['B5 下行','57,87','10,65'],['B6 下行','10,66','136,39'],['B7 下行','136,39','14,85'],['最底層','14,85','91,4','上樓'],
+     ['B7 上行','91,4','59,13','上樓'],['B6 上行','59,13','67,82','上樓'],['B5 上行','67,82','30,39','上樓'],
+     ['B4 上行','30,39','39,93','上樓'],['B3 上行','39,93','82,76','上樓'],['B2 上行','82,76','23,85','上樓'],['B1 上行','23,85','94,4','回到島上']
+    ]],
+    ['黑之塔',[
+     ['B1 下行','55,7','51,50'],['B2 下行','57,53','24,16'],['B3 下行','13,10','38,34'],['B4 下行','45,37','33,13'],
+     ['B5 下行','16,1','52,43'],['B6','55,54','30,14','上樓'],['B5 上行','23,26','33,27','上樓'],['B4 上行','33,30',null,'找魔法陣，進入黑之間']
+    ]]
+   ],stats:'HP 100,000；MP 100,000；ATK 1,000；DEF 1,000。'
+  },
+  {key:'white',title:'白島路線',when:'日間入門',style:'適合魔法攻擊',
+   legs:[
+    ['南沙漠 → 白之島','由葛樊山脈通道東 1376、南 568–569 一端進入，通過內部的守衛門，從東 1273、南 670 一端離開。向東找時空門（東 1399、南 732），日間進門，往右下出口到白之島（東 62、南 67）。'],
+    ['白島地下道 → 白之塔','由東 108、南 111 進入地下道，從 B3 往上到 B1。返回地面（東 169、南 142）後，沿島邊前往白之塔（東 341、南 81）。塔內首次到 3F 時，要先回 2F，再從另一處登上 3F。'],
+    ['白之間 · 光之支配者','在白之塔 15F 由魔法陣進入白之間，擊敗魯法斯。物理武器無效，建議以法術遠攻，例如追跡類法術。勝出後可獲「光之繼承者」；掉落 SPACE 魔石。']
+   ],
+   maps:[['葛樊山脈通道地圖','#/maps/archive-govan-1'],['白之島地圖',base+'ls2-mickis/lsdata/lsmap4s.html']],
+   floors:[
+    ['白島地下道',[['B3','13,14','65,23','上樓'],['B2','33,18','64,39','上樓'],['B1','28,64','32,19','回到島上']]],
+    ['白之塔',[
+     ['1F','7,45','83,45','上樓'],['2F 第一段','79,43','21,42','上樓'],['3F 第一段','18,39','40,38','下樓'],
+     ['2F 第二段','38,43','56,42','上樓'],['3F 第二段','56,42','75,7','上樓'],['4F','68,7','6,35','上樓'],
+     ['5F','13,22','48,44','上樓'],['6F','49,47','8,4','上樓'],['7F','13,6','34,45','上樓'],['8F','34,45','13,3','上樓'],
+     ['9F','10,7','25,11','上樓'],['10F','22,12','38,39','上樓'],['11F','34,33','7,4','上樓'],['12F','6,4','26,28','上樓'],
+     ['13F','24,23','7,4','上樓'],['14F','7,6','19,4','上樓'],['15F','15,5','8,10','由魔法陣進入白之間']
+    ]]
+   ],stats:'HP 130,000；DEF 10,000；MP 未記載。'
+  }
+ ];
+ window.LS2QuestResearch={heroGuide(r,e,icon){
+  if(r.id!=='quest-hero')return '';
+  const floorTable=([dungeon,rows])=>`<details class="reference-disclosure hero-floors"><summary>${e(dungeon)}逐層座標（${rows.length} 段）</summary><div class="reference-body">
+   <p>座標依次為東、南。表列落點與下一個轉場位置，並非已核對的步行線。</p>
+   <table><thead><tr><th scope="col">樓層</th><th scope="col">落點</th><th scope="col">轉場位置</th><th scope="col">動作</th></tr></thead><tbody>
+   ${rows.map(([level,from,to,move='下樓'])=>`<tr><th scope="row">${e(level)}</th><td>${e(from)}</td><td>${e(to??'未確認')}</td><td>${e(move)}</td></tr>`).join('')}
+   </tbody></table></div></details>`;
+  return `<section class="detail-section hero-guide" aria-labelledby="hero-guide-title">
+   <h2 id="hero-guide-title">三轉路線</h2>
+   <p class="hero-ready"><strong>出發前：</strong>需已升為探險家。舊版記載 70 級可轉，並建議 80 級以上；現行最低等級未確認。建議先補足藥品，組隊時安排可協助復活的隊友。</p>
+   ${heroRoutes.map(p=>`<section class="hero-route" aria-labelledby="hero-${p.key}">
+    <header><h3 id="hero-${p.key}">${e(p.title)}</h3><span>${e(p.when)} · ${e(p.style)}</span></header>
+    <ol class="quest-steps">${p.legs.map(([name,text])=>`<li><strong>${e(name)}</strong><p>${e(text)}</p></li>`).join('')}</ol>
+    <ul class="hero-route-maps" aria-label="${e(p.title)}地圖">${p.maps.map(([title,href])=>`<li><a href="${e(href)}"${href.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':''}>${icon('map')}${e(title)}</a></li>`).join('')}</ul>
+    ${p.floors.map(floorTable).join('')}
+    <details class="reference-disclosure"><summary>首領數值（舊版）</summary><div class="reference-body"><p>${e(p.stats)}</p></div></details>
+   </section>`).join('')}
+   <section class="hero-finish"><h3>返回拉蘭完成升階</h3>
+    <ol class="quest-steps">
+     <li>首領倒下後，先拾取掉落物。舊版記錄約有 10–15 秒，之後會傳回拉蘭王宮。</li>
+     <li>跟國王交談升為勇者。舊版記載獎勵為 1,000,000 G；玩家伺服器另有定存的回報。</li>
+     <li>與國王身後的魔女交談，學習<a href="#/catalogue/systems?entry=word-magic">返回最後記錄點的言靈</a>。</li>
+    </ol>
+   </section>
+  </section>`;
+ },rankEffects(r,escape){
   if(!r.rankEffects)return '';
   const link=id=>{const s=db.sources[id];return `<a href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${escape(s.name)}</a>`;};
   const first=r.id==='quest-adventurer';
-  const notes=`<details class="reference-disclosure"><summary>備註：升階數值與來源</summary><div class="reference-body">${first?`<p>${link('novice')}與${link('dock-ranks')}均記載一轉後等級降至 15 級。遊戲碼頭另指能力回到 15 級水平，不代表每項變成 15 點。</p>`:''}<p>${link('control')}將升階概括為等級、屬性減半，技能星數不變，但沒有指明轉數或版本。${first?'玩家提供的版本為 30 級，不能將兩種記錄當作相同規則。':'玩家提供的數值僅指角色等級，未指明屬性及技能星數。'}</p><ul>${r.rankEffects.map(([label,,...sources])=>`<li>${escape(label)}： ${sources.length?sources.map(link).join(' · '):'玩家提供的版本記錄'}</li>`).join('')}</ul></div></details>`;
+  const notes=`<details class="reference-disclosure"><summary>備註：升階數值與來源</summary><div class="reference-body">${first?`<p>${link('novice')}與${link('dock-ranks')}均記載一轉後等級降至 15 級。遊戲碼頭另指能力回到 15 級水平，不代表每項變成 15 點。</p>`:''}<p>${link('control')}將升階概括為等級、屬性減半，技能星數不變，但沒有指明轉數或版本。${first?'玩家提供的版本為 30 級，不能將兩種記錄當作相同規則。':'玩家已實測轉職後重練仍可取得技能星；屬性扣減幅度及原有星數的變化屬另兩項規則。'}</p><ul>${r.rankEffects.map(([label,,...sources])=>`<li>${escape(label)}： ${sources.length?sources.map(link).join(' · '):'玩家提供的版本記錄'}</li>`).join('')}</ul></div></details>`;
   const rows=`<dl>${r.rankEffects.map(([label,text])=>`<div><dt>${escape(label)}</dt><dd>${escape(text)}</dd></div>`).join('')}</dl>${notes}`;
-  return r.mentors?`<details class="rank-effects rank-fold"><summary><b>二轉後的角色變化</b><span>玩家版本：等級減半 · 新增第四項技能</span></summary>${rows}</details>`:`<section class="rank-effects" aria-labelledby="rank-effects-title"><h2 id="rank-effects-title">升階後的角色變化</h2>${rows}</section>`;
+  return (window.LS2StarPlan?.feature(r.id)||'')+(r.mentors?`<details class="rank-effects rank-fold"><summary><b>二轉後的角色變化</b><span>玩家版本：等級減半 · 新增第四項技能</span></summary>${rows}</details>`:`<section class="rank-effects" aria-labelledby="rank-effects-title"><h2 id="rank-effects-title">升階後的角色變化</h2>${rows}</section>`);
  },roster(r,escape){
   if(!r.mentors)return '';
   const src=db.sources['kimo-ranks'];

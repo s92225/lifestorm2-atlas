@@ -1,9 +1,10 @@
 'use strict';
 (() => {
  const groups={
-  family:[['','全部','grid'],['sword','劍','sword'],['bow','弓','bow'],['spear','槍','spear'],['axe','斧','axe'],['staff','杖','wand'],['claw','爪','claw'],['quest','任務道具','flag']],
+  family:[['','全部','grid'],['sword','劍','sword'],['bow','弓','bow'],['spear','槍','spear'],['axe','斧','axe'],['staff','杖','wand'],['claw','爪','claw'],['body','鎧服','book'],['shield','盾','book'],['helm','頭盔','book'],['boots','靴','book'],['accessory','裝飾品','gem'],['ring','戒指','gem'],['quest','任務道具','flag']],
   tier:[['','全部色階'],['white','白色'],['yellow','黃色'],['purple','紫色'],['blue','藍色'],['unclassified','不適用']],
   price:[['','全部價格記錄'],['listed','有金額'],['not-for-sale','原表非賣品'],['unrecorded','未列金額']],
+  resistance:window.LS2Resistance.options,
   sort:[['','圖鑑順序'],['attack-desc','攻擊：高至低'],['price-asc','原表價格：低至高'],['name','名稱排序']]
  };
  const keys=Object.keys(groups);
@@ -24,7 +25,7 @@
  }
  function allows(r,filter){
   const f=fields(r);
-  return ['family','tier','price'].every(key=>!filter[key]||filter[key]===f[key]);
+  return ['family','tier','price'].every(key=>!filter[key]||filter[key]===f[key])&&window.LS2Resistance.matches(r,filter.resistance);
  }
  const names=new Intl.Collator('zh-HK',{numeric:true});
  function order(list,sort){
