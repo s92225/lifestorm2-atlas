@@ -272,12 +272,12 @@ function archiveDirectory(){
 }
 function maps(){
  if(route.id==='timecastle'&&window.mountLS2TimeCastle){
-  main.innerHTML=crumb([['世界地圖','#/maps'],['時空城']])+head('時空城','依遊戲內的天空和魔法陣燈色，查詢入口與傳送目的地。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+`<div id="timecastle"></div>`;
+  main.innerHTML=crumb([['世界地圖','#/maps'],['時空城']])+head('時空城','按遊戲時鐘查入口，切換一、二樓地圖及插件紀錄。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+`<div id="timecastle"></div>`;
   window.mountLS2TimeCastle(main.querySelector('#timecastle'),route.params,params=>{
    currentURL='#/maps/timecastle?'+params;
    history.replaceState(history.state,'',currentURL);
   });
-  document.title='時空城轉場圖｜樂園資料庫';return;
+  document.title='時空城地圖與時段攻略｜樂園資料庫';return;
  }
  if(route.id==='archive'&&archive){archiveDirectory();return;}
  const gallery=archiveByKey.get(route.id);
