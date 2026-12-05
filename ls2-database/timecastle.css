@@ -6,6 +6,7 @@
 .tc-workbench [hidden]{display:none!important}
 .tc-timebar{display:flex;gap:10px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--table-head);border-radius:12px 12px 0 0}
 .tc-time-label{display:grid;gap:5px;color:var(--folio-ink,var(--text))}
+.tc-time-label h2{margin:0;font-size:17px}
 .tc-time-label p{margin:0}
 .tc-time-label p,.tc-coverage,.tc-map-key,.tc-map-footer,.tc-entry li span,.tc-inspector small,.tc-destinations li span,.tc-direction-note{font-size:13px;color:var(--muted)}
 .tc-time-controls{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:6px}
@@ -58,6 +59,12 @@
 .tc-inspector ul,.tc-inspector p,.tc-entry-table{margin:0}
 .tc-entry ul,.tc-window-list,.tc-destinations ul{list-style:none;padding:0}
 .tc-entry li{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;padding:2px 0}
+.tc-entry-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:8px;margin-top:5px}
+.tc-entry-photos figure{margin:0;min-width:0}
+.tc-entry-photos figure:only-child{width:min(100%,250px)}
+.tc-entry-shot{display:block;position:relative;overflow:hidden;aspect-ratio:263/197;border-radius:5px;background:var(--table-head)}
+.tc-entry-shot img{display:block;position:absolute;top:0;left:0;width:307.985%;height:auto;max-width:none;transform:translate(var(--tc-shot-x),var(--tc-shot-y))}
+.tc-entry-photos figcaption{font-size:13px;color:var(--muted);margin-top:3px}
 .tc-entry p,.tc-point-info p{font-size:14px;color:var(--muted);margin-top:4px}
 .tc-point-info{border-top:1px solid var(--border);padding:11px 0 12px;margin-top:10px}
 .tc-point-info .tc-selected-xy{color:var(--folio-ink,var(--text));font-variant-numeric:tabular-nums}
@@ -88,10 +95,16 @@
 .tc-entry-table dt span{color:var(--muted);font-size:13px}
 .tc-entry-table dd{margin:0}
 .tc-direction-guide{border-top:1px solid var(--border);margin-top:10px}
+.tc-direction-guide summary{cursor:pointer;min-height:44px;align-content:center;font-weight:600}
+.tc-direction-guide .tc-route-help,.tc-direction-guide .tc-phase-entry{font-size:13px;color:var(--muted)}
+.tc-direction-guide .tc-time-controls{margin:9px 0 8px;width:100%}
+.tc-direction-guide .tc-clock-stepper{width:100%;flex:1 1 100%}
+.tc-lamp-choice{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;font-size:14px}
 .tc-stages{list-style:none;margin:0;padding:0}
 .tc-stages li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:7px;padding:10px 0;font-size:14px}
 .tc-stages li+li{border-top:1px solid var(--border)}
 .tc-stages h3{margin:0 0 3px;font-size:15px}
+.tc-stages .tc-unrecorded{margin-top:4px;color:var(--muted)}
 .tc-stages dl,.tc-stages dd{margin:0}
 .tc-stages dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:4px 7px;padding-block:2px}
 .tc-icon,.tc-sources a{color:var(--accent)}
