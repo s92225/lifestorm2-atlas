@@ -39,7 +39,18 @@
 .quest-layer-key strong{font-size:14px}
 .quest-layer-key label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer;font-size:14px}
 .quest-layer-key input{width:16px;height:16px;accent-color:#85401b}
-@media(max-width:540px){.world-toolbar:has(.world-more){flex-wrap:nowrap;gap:4px}.world-more summary{padding-inline:6px}}
+@media(max-width:540px){
+ .world-toolbar:has(.world-more){flex-wrap:wrap;gap:6px 4px}
+ .world-toolbar .world-regions{flex-wrap:wrap;gap:4px}
+ .world-toolbar .world-regions a{padding-inline:6px}
+ .world-toolbar .world-regions a>span{white-space:nowrap}
+ .world-more{margin-inline-start:auto}
+ .world-more summary{padding-inline:6px;min-height:44px}
+}
+@media(max-width:360px){
+ .world-toolbar .world-regions{gap:3px}
+ .world-toolbar .world-regions a,.world-more summary{padding-inline:5px}
+}
 
 .world-fieldmarks .wf-connection line{fill:none;stroke-dasharray:6 4;stroke-linecap:round}
 .world-fieldmarks .wf-connection .connection-under{stroke:#18232b;stroke-width:4.5}

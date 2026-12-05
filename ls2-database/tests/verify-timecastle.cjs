@@ -60,8 +60,22 @@ for(const floor of [1,2]){
   const style=el=>el.evaluate(node=>{
    const c=getComputedStyle(node);return {stroke:c.stroke,pattern:c.strokeDasharray};
   });
-  await p.goto(url+'#/maps');await loc('.world-more > summary').click();
-  await p.getByRole('link',{name:'時空城轉場'}).click();
+  await p.goto(url+'#/maps');
+  assert.equal(await loc('.world-more').getAttribute('open'),null);
+  const toolbar=loc('.world-toolbar'),castle=toolbar.getByRole('link',{name:/時空城.*樓層地圖/});
+  for(const width of [320,390,1440]){
+   await p.setViewportSize({width,height:1040});
+   await p.evaluate(()=>document.fonts.ready);
+   assert.ok(await castle.isVisible());
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+   const first=await toolbar.locator('[data-region="londinia"]').boundingBox(),box=await castle.boundingBox();
+   assert.ok(first&&box&&Math.abs(first.y-box.y)<1&&box.height>=44,'Time Castle remains beside the two main maps');
+   if(process.env.LS2_ATLAS_QA){
+    fs.mkdirSync(process.env.LS2_ATLAS_QA,{recursive:true});
+    await toolbar.screenshot({path:path.join(process.env.LS2_ATLAS_QA,'world-timecastle-'+width+'.png')});
+   }
+  }
+  await castle.click();
   await loc('#tc-floor-map .tc-layer-recorded path').first().waitFor({state:'attached'});
   assert.equal(await loc('#tc-route, #tc-lamp, .tc-time-controls select').count(),0);
   assert.equal(await loc('.tc-clock-stepper').count(),1);

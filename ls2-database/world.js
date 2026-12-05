@@ -35,9 +35,13 @@ const localLink=r=>'#/maps/place-'+r.id;
 function shell(region,placeId){
  const local=placeId&&byId.get(placeId),r=data.regions[region];
  const archiveLink=dungeonArchive?`<a class="world-route-list world-archive-link" href="#/maps/archive">${icon('image')}舊攻略圖</a>`:'';
- const timeCastleLink=window.mountLS2TimeCastle?`<a class="world-route-list" href="#/maps/timecastle">${icon('bolt')}時空城轉場</a>`:'';
+ const regionLinks=Object.entries(data.regions).map(([key,v])=>`<a data-region="${key}" href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('');
+ const timeCastleLink=window.mountLS2TimeCastle?`<a href="#/maps/timecastle">${icon('bolt')}<span>時空城<small>樓層地圖</small></span></a>`:'';
  return `<section class="world-shell ${local?'local-world':''}">
- ${!local?`<div class="world-toolbar"><nav class="world-regions" aria-label="大地圖地區">${Object.entries(data.regions).map(([key,v])=>`<a href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('')}</nav><details class="world-more"><summary>更多地圖</summary><div class="world-map-links"><a class="world-route-list" href="#/maps/routes">${icon('list')}樓層列表</a>${timeCastleLink}${archiveLink}<a class="world-route-list" href="#/entry/quest-explorer">${icon('flag')}二轉導師路線</a></div></details></div>`:''}
+ ${!local?`<div class="world-toolbar">
+  <nav class="world-regions" aria-label="地圖選擇">${regionLinks}${timeCastleLink}</nav>
+  <details class="world-more"><summary>更多地圖</summary><div class="world-map-links"><a class="world-route-list" href="#/maps/routes">${icon('list')}樓層列表</a>${archiveLink}<a class="world-route-list" href="#/entry/quest-explorer">${icon('flag')}二轉導師路線</a></div></details>
+ </div>`:''}
  <div class="world-layout"><div class="world-canvas-wrap">
   <div class="world-stage" tabindex="0" aria-label="${e(local?local.title+'地面局部圖':r.title+'大地圖')}，方向鍵平移，+ 或 - 縮放，0 還原" aria-describedby="world-help">
    <img class="world-image" alt="${e(local?local.title+'地面入口周邊，非室內圖':r.title+'備份地面圖')}" draggable="false">
@@ -81,7 +85,7 @@ function mount(root,options={}){
    ev.preventDefault();const input=root.querySelector('#world-q');input.value='';input.dispatchEvent(new Event('input'));
    openField(fieldAll.find(m=>m.id===example),true);stage.focus({preventScroll:true});stage.scrollIntoView({block:'nearest'});
   });
-  for(const a of tools.querySelectorAll('.world-regions a')){const k=new URLSearchParams(a.hash.split('?')[1]).get('region');a.href=field.href(k,layer);}
+  for(const a of tools.querySelectorAll('.world-regions [data-region]'))a.href=field.href(a.dataset.region,layer);
   if(layer!=='all'){root.querySelector('.world-filter-label').hidden=true;root.querySelector('.world-place-list').open=true;}
   root.querySelector('.world-list-note').textContent=layer==='transit'?'圖針標示交通地標，不一定是實際登船或傳送的位置。':layer==='quest'?'兩張地圖合計十九位導師。船上、室內或座標未確認的導師，只標示附近地標。':'有文字的圖針代表傳送點或任務地點；數字圓點表示附近有多個一般地點。';
   if(layer!=='all')root.querySelector('.world-place-list summary span').textContent=layer==='quest'?'起點、導師與傳送':'傳送與交通標記';
