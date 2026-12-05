@@ -272,7 +272,7 @@ function archiveDirectory(){
 }
 function maps(){
  if(route.id==='timecastle'&&window.mountLS2TimeCastle){
-  main.innerHTML=crumb([['世界地圖','#/maps'],['時空城']])+head('時空城','按遊戲時鐘查入口，切換一、二樓地圖及插件紀錄。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+`<div id="timecastle"></div>`;
+  main.innerHTML=crumb([['世界地圖','#/maps'],['時空城']])+head('時空城','查閱遊戲時段、地面入口及一、二樓的傳送資料。',`<a class="secondary" href="#/maps">${icon('map')}返回大地圖</a>`)+`<div id="timecastle"></div>`;
   window.mountLS2TimeCastle(main.querySelector('#timecastle'),route.params,params=>{
    currentURL='#/maps/timecastle?'+params;
    history.replaceState(history.state,'',currentURL);

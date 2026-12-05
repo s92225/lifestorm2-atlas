@@ -36,8 +36,14 @@ assert.equal(within(1,14,0),false);
   assert.equal(await loc('#tc-floor-map line, #tc-floor-map polyline, #tc-floor-map [marker-end]').count(),0);
   await pin(50,25).click();assert.match(await info.innerText(),/東 50 · 南 25[\s\S]*去向未確認/);
   assert.match(await loc('#tc-coord').innerText(),/東 50 · 南 25/);
+  assert.match(await info.locator('.tc-verification').innerText(),/現行去向未確認。此處有觸發紀錄。/);
+  assert.equal(await loc('#tc-picker details').last().locator('button').count(),2);
+  assert.doesNotMatch(await loc('#tc-picker details').last().textContent(),/東 65/);
+  await pin(65,74).click();
+  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*舊表目的地：東 83 · 南 49/);
   for(const [xy,targets] of first){
    await pin(...xy).focus();await p.keyboard.press('Enter');
+   assert.match(await info.locator('.tc-verification').innerText(),/^現行去向未確認。/);
    for(const [i,[x,y]] of targets.entries()){
     await select.selectOption(String(columns[i]));
     assert.match(await info.innerText(),new RegExp(`舊表目的地：東 ${x} · 南 ${y}`));
@@ -51,7 +57,7 @@ assert.equal(within(1,14,0),false);
   assert.equal(await select.inputValue(),'2');
   assert.match(await info.innerText(),/東 9 · 南 16/);
   await pin(95,49).click();
-  assert.match(await info.innerText(),/房間傳送時段[\s\S]*圖表未列房間的傳送去向[\s\S]*插件觸發旗標/);
+  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*房間傳送時段[\s\S]*圖表未列房間的傳送去向/);
   await p.getByRole('button',{name:'2F',exact:true}).click();
   assert.match(await loc('#tc-coverage').innerText(),/1627.*863.*286/);
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
@@ -72,9 +78,21 @@ assert.equal(within(1,14,0),false);
   assert.equal(await select.inputValue(),'4');assert.equal(await loc('[data-layer-choice=recorded]').getAttribute('aria-pressed'),'true');
   assert.match(await info.innerText(),/東 30 · 南 56/);
   await loc('[data-layer-choice=mix]').click();
+  await pin(57,29).click();await select.selectOption('1');
+  assert.doesNotMatch(await info.locator('.tc-verification').innerText(),/觸發紀錄/);
   for(const width of [320,390,768,1024,1440]){
    await p.setViewportSize({width,height:1040});
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+   const aligned=await info.locator('.tc-window').evaluateAll(windows=>windows.map(row=>{
+    const [a,arrow,b]=row.children;
+    const box=el=>el.getBoundingClientRect(),x=el=>box(el).x,y=el=>box(el).y+box(el).height/2;
+    return {columns:[x(a.firstElementChild),x(arrow),x(b.firstElementChild)],centres:[y(a.firstElementChild),y(arrow),y(b.firstElementChild)]};
+   }));
+   assert.equal(aligned.length,3);
+   for(const row of aligned){
+    assert.deepEqual(row.columns,aligned[0].columns);
+    assert.ok(Math.max(...row.centres)-Math.min(...row.centres)<=1,'clock icons and arrow share a centre line');
+   }
    if(process.env.LS2_ATLAS_QA&&[390,1440].includes(width)){
     fs.mkdirSync(process.env.LS2_ATLAS_QA,{recursive:true});
     await loc('.tc-workbench').screenshot({path:path.join(process.env.LS2_ATLAS_QA,'timecastle-2f-'+width+'.png')});
@@ -82,18 +100,37 @@ assert.equal(within(1,14,0),false);
   }
   // Shared legacy links still select the alternate reference, not a fabricated match to the clock above.
   await p.goto(url+route+'?phase=t05&lamp=blue&view=indoor');
-  assert.equal(await loc('.tc-legacy').getAttribute('open'),'');
+  assert.equal(await loc('[data-guide=directions]').getAttribute('aria-pressed'),'true');
+  assert.ok(await loc('#tc-direction-controls').isVisible());
+  assert.ok(await loc('#tc-coordinate-controls').isHidden());
   assert.equal(await loc('[data-floor="1"]').getAttribute('aria-pressed'),'true');
-  assert.ok(await loc('input[name=tc-phase][value=t05]').isChecked());
-  assert.ok(await loc('input[name=tc-lamp][value=blue]').isChecked());
+  assert.equal(await loc('#tc-phase').inputValue(),'t05');
+  assert.equal(await loc('#tc-lamp').inputValue(),'blue');
+  assert.equal(await loc('#tc-entry').count(),1);
+  assert.equal(await loc('.tc-stages').getByText('大地圖入口',{exact:true}).count(),0);
+  const allEntrances=loc('.tc-entrance-reference');
+  await allEntrances.locator('summary').click();
+  assert.equal(await allEntrances.locator('dt:visible').count(),4);
   for(const {id,ghost} of phases){
-   await loc(`input[name=tc-phase][value=${id}]`).check();
-   await loc(`input[name=tc-lamp][value=${ghost[1]}]`).check();
+   await loc('#tc-phase').selectOption(id);
+   await loc('#tc-lamp').selectOption(ghost[1]);
    assert.equal(await loc('#tc-result [data-gate-state]').getAttribute('data-gate-state'),'matched');
-   await loc(`input[name=tc-lamp][value=${ghost[1]==='blue'?'red':'blue'}]`).check();
+   await loc('#tc-lamp').selectOption(ghost[1]==='blue'?'red':'blue');
    assert.equal(await loc('#tc-result [data-gate-state]').getAttribute('data-gate-state'),'unknown');
    assert.doesNotMatch(await loc('#tc-result .tc-stages li').last().innerText(),/狂氣之壁/);
   }
+  await loc('[data-guide=coordinates]').click();
+  assert.equal(await allEntrances.count(),1);
+  assert.ok(await allEntrances.locator('dt').first().isVisible());
+  assert.ok(await loc('#tc-result').isHidden());
+  await loc('[data-guide=directions]').click();await p.reload();
+  assert.ok(await loc('#tc-result').isVisible());
+  await pin(65,74).click();
+  assert.ok(await loc('#tc-result').isHidden());
+  assert.match(await info.innerText(),/東 65 · 南 74/);
+  await loc('.tc-sources > summary').click();
+  assert.doesNotMatch(await loc('#atlas-subpage').textContent(),/插件/);
+  assert.equal(await loc('.tc-reference details').count(),2,'only source notes and the nested archived art remain below the map');
   assert.deepEqual(errors,[]);
   // The code-only repository can open the guide even when the ignored geometry asset is absent.
   await p.route('**/assets/timecastle/reconstruction.json',r=>r.fulfill({status:404,body:''}));
