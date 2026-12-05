@@ -5,7 +5,7 @@ const url=process.env.LS2_ATLAS_URL??'http://127.0.0.1:8766/ls2-database/atlas-p
 const route='#/maps/timecastle';
 global.window=global;
 require('../timecastle-clock-data.js');
-const {dial,sites,columns,first,rooms,within}=LS2CastleClock;
+const {dial,sites,columns,first,rooms,within,firstTarget,roomTiming}=LS2CastleClock;
 assert.deepEqual(Object.values(sites).map(x=>[x.name,...x.xy]),[
  ['叢林地帶',1156,1263],['無人之村',1126,615],['魔女之島',540,533],['雪原地帶',396,694]
 ]);
@@ -19,6 +19,13 @@ assert.deepEqual(Object.values(rooms).map(rows=>rows.flatMap(([,windows])=>windo
 assert.equal(within(14,14,0),true);
 assert.equal(within(0,14,0),true);
 assert.equal(within(1,14,0),false);
+assert.deepEqual(firstTarget(first[0][1],4),[17,50]);
+assert.equal(firstTarget(first[0][1],3),null);
+assert.equal(roomTiming(rooms[1][0][1],2),'boundary');
+assert.equal(roomTiming(rooms[1][0][1],6),'closed');
+assert.equal(roomTiming(rooms[2][2][1],10),'within');
+assert.equal(roomTiming(rooms[2][2][1],9),'boundary');
+assert.equal(roomTiming(rooms[2][2][1],4),'closed');
 
 (async()=>{
  const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -35,11 +42,13 @@ assert.equal(within(1,14,0),false);
    assert.equal(await sky.innerText(),dial[to].label);
   };
   const pin=(x,y)=>loc('#tc-floor-map [data-point="'+x+','+y+'"]');
+  const transfer=loc('#tc-floor-map .tc-transfer-line'),landing=loc('.tc-transfer-end'),cue=loc('#tc-map-cue');
   await p.goto(url+'#/maps');await loc('.world-more > summary').click();
   await p.getByRole('link',{name:'時空城轉場'}).click();
   await loc('#tc-floor-map .tc-layer-recorded path').first().waitFor({state:'attached'});
   assert.equal(await loc('#tc-route, #tc-lamp, .tc-time-controls select').count(),0);
   assert.equal(await loc('.tc-clock-stepper').count(),1);
+  assert.deepEqual(await loc('.tc-steps strong').allTextContents(),['樓內傳送','上二樓','上三樓']);
   for(const [time,name,xy] of [[2,'叢林地帶','東 1156 · 南 1263'],[4,'無人之村','東 1126 · 南 615'],[10,'魔女之島','東 540 · 南 533'],[12,'雪原地帶','東 396 · 南 694']]){
    await setTime(time);
    assert.equal(await loc('#tc-entry .tc-entry-shot img').count(),1);
@@ -55,39 +64,61 @@ assert.equal(within(1,14,0),false);
   assert.equal(await loc('#tc-floor-map line, #tc-floor-map polyline, #tc-floor-map [marker-end]').count(),0);
   await pin(50,25).click();assert.match(await info.innerText(),/東 50 · 南 25[\s\S]*去向未確認/);
   assert.match(await loc('#tc-coord').innerText(),/東 50 · 南 25/);
-  assert.match(await info.locator('.tc-verification').innerText(),/現行去向未確認。此處有觸發紀錄。/);
+  assert.match(await info.locator('.tc-verification').innerText(),/此處有觸發紀錄，去向未確認。/);
+  assert.equal(await transfer.count(),0);
   assert.equal(await loc('#tc-picker details').last().locator('button').count(),2);
   assert.doesNotMatch(await loc('#tc-picker details').last().textContent(),/東 65/);
   await pin(65,74).click();
-  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*攻略表目的地：東 83 · 南 49/);
+  assert.match(await info.innerText(),/攻略表落點：東 83 · 南 49[\s\S]*此處有觸發紀錄/);
   for(const [xy,targets] of first){
    await pin(...xy).focus();await p.keyboard.press('Enter');
-   assert.match(await info.locator('.tc-verification').innerText(),/^現行去向未確認。/);
    for(const [i,[x,y]] of targets.entries()){
     await setTime(columns[i]);
-    assert.match(await info.innerText(),new RegExp(`攻略表目的地：東 ${x} · 南 ${y}`));
+    assert.match(await info.innerText(),new RegExp(`攻略表落點：東 ${x} · 南 ${y}`));
+    assert.equal(await transfer.count(),1);
+    assert.equal(await transfer.getAttribute('marker-end'),'url(#tc-transfer-arrow)');
+    assert.equal(await landing.getAttribute('cx'),String(x+.5));
+    assert.equal(await landing.getAttribute('cy'),String(y+.5));
+   }
+  }
+  await pin(26,23).click();await setTime(4);
+  assert.match(await cue.innerText(),/東 26 · 南 23[\s\S]*東 17 · 南 50[\s\S]*虛線是傳送方向/);
+  assert.match(await loc('.tc-map-key').textContent(),/非步行路線/);
+  assert.equal(await pin(95,49).getAttribute('data-window'),'boundary');
+  assert.equal(await pin(10,3).getAttribute('data-window'),'closed');
+  if(process.env.LS2_ATLAS_QA){
+   fs.mkdirSync(process.env.LS2_ATLAS_QA,{recursive:true});
+   for(const width of [390,1440]){
+    await p.setViewportSize({width,height:1040});
+    await loc('.tc-workbench').screenshot({path:path.join(process.env.LS2_ATLAS_QA,'timecastle-jump-'+width+'.png')});
    }
   }
   await pin(26,23).click();await setTime(3);
   assert.equal(await loc('#tc-entry .tc-entry-shot').count(),2);
   assert.match(await info.innerText(),/未列在第一層傳送表中/);
+  assert.equal(await transfer.count(),0);
   assert.match(await loc('#tc-entry').innerText(),/入口交界[\s\S]*叢林地帶[\s\S]*無人之村/);
   await info.getByText('查看八個時段').click();
   await info.locator('[data-clock="2"]').click();
   assert.equal(await sky.innerText(),dial[2].label);
   assert.match(await info.innerText(),/東 9 · 南 16/);
   await pin(95,49).click();
-  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*房間傳送時段[\s\S]*圖表未列房間的傳送去向/);
+  assert.match(await info.innerText(),/第二段 · 上二樓[\s\S]*上二樓的正確時段[\s\S]*圖表未列出二樓的落點座標/);
+  assert.equal(await transfer.count(),0,'no invented walking line or cross-floor link');
+  await setTime(10);
+  assert.match(await cue.innerText(),/會傳到監獄/);
+  assert.match(await info.innerText(),/時段不符，使用這個點會傳到監獄/);
   await p.getByRole('button',{name:'2F',exact:true}).click();
   assert.match(await loc('#tc-coverage').innerText(),/1627.*863.*286/);
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
   assert.equal(await loc('#tc-floor-map [data-kind=flag]').count(),0);
   await pin(30,56).click();await setTime(10);
-  assert.match(await info.innerText(),/所選時段在圖表列出的範圍內/);
+  assert.match(await info.innerText(),/第三段 · 上三樓[\s\S]*時段符合，這個點通往三樓/);
+  assert.equal(await transfer.count(),0);
   assert.equal(await pin(30,56).getAttribute('data-window'),'within');
   await setTime(9);assert.match(await info.innerText(),/實際切換點未確認/);
   assert.equal(await pin(30,56).getAttribute('data-window'),'boundary');
-  await setTime(4);assert.match(await info.innerText(),/不在圖表列出的範圍內/);
+  await setTime(4);assert.match(await info.innerText(),/時段不符，使用這個點會傳到監獄/);
   await loc('[data-layer-choice=old]').click();
   assert.ok(await loc('#tc-floor-map .tc-layer-old').isVisible());
   assert.ok(await loc('#tc-floor-map .tc-layer-recorded').isHidden());
@@ -99,7 +130,7 @@ assert.equal(within(1,14,0),false);
   assert.match(await info.innerText(),/東 30 · 南 56/);
   await loc('[data-layer-choice=mix]').click();
   await pin(57,29).click();await setTime(1);
-  assert.doesNotMatch(await info.locator('.tc-verification').innerText(),/觸發紀錄/);
+  assert.equal(await info.locator('.tc-verification').count(),0);
   for(const width of [320,390,768,1024,1440]){
    await p.setViewportSize({width,height:1040});
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
@@ -154,7 +185,7 @@ assert.equal(within(1,14,0),false);
   assert.match(await loc('#tc-entry').innerText(),/叢林/);
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
   await pin(57,29).click();
-  assert.match(await info.innerText(),/房間傳送時段/);
-  console.log('PASS: four entrance photos, 64 documented destinations, 1F/2F map layers and room windows, single clock, legacy bookmarks, archived maps, 320–1440px layouts, and missing-asset fallbacks.');
+  assert.match(await info.innerText(),/上三樓的正確時段/);
+  console.log('PASS: three-stage guide, 64 documented dashed transfers, timed gates to 2F/3F, boundary/prison warnings, entrance photos, map layers, legacy bookmarks, 320–1440px layouts and fallbacks.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

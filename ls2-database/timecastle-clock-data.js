@@ -1,5 +1,5 @@
 'use strict';
-// Player-supplied guide plates: entry windows, 1F timed destinations, 1F and 2F room windows.
+// Guide plates: entrances, first jump within 1F, then timed exits from 1F → 2F and 2F → 3F.
 // The numbers name the dial illustrations in chronological order; they are not in-game hours.
 (() => {
  const dial=[
@@ -43,5 +43,8 @@
   ]
  };
  const within=(t,from,to)=>from<to?t>=from&&t<=to:t>=from||t<=to;
- window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,within};
+ const firstTarget=(targets,t)=>targets[columns.indexOf(t)]??null;
+ const roomTiming=(times,t)=>times.some(([a,b])=>t!==a&&t!==b&&within(t,a,b))?'within':
+  times.some(([a,b])=>t===a||t===b)?'boundary':'closed';
+ window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,within,firstTarget,roomTiming};
 })();

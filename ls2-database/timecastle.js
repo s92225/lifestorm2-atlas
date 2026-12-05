@@ -1,6 +1,6 @@
 'use strict';
 window.mountLS2TimeCastle=function(root, params, updateURL){
- const {dial,sites,entrances:windows,columns,first,rooms,within}=window.LS2CastleClock;
+ const {dial,sites,entrances:windows,columns,first,rooms,within,firstTarget,roomTiming}=window.LS2CastleClock;
  const legacy=window.LS2TimeCastleIndoor?.first;
  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const icon=n=>`<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -11,6 +11,8 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  const entrancePlate='assets/timecastle/entrances-guide.png';
  const platePositions={jungle:[116,397],village:[435,397],island:[116,641],snow:[435,641]};
  const ids={1:1626,2:1627}, size={1:100,2:60};
+ const floors={1:'二樓',2:'三樓'};
+ const steps=[['1F','樓內傳送'],['1F → 2F','上二樓'],['2F → 3F','上三樓']];
  const read=p=>{
   const timeId=p.has('time')&&/^\d{1,2}$/.test(p.get('time'))?Number(p.get('time')):2;
   const xy=/^\d{1,2},\d{1,2}$/.test(p.get('point')??'')?p.get('point').split(',').map(Number):null;
@@ -41,21 +43,30 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
      </div>
     </div>
    </div>
+   <ol class="tc-steps" aria-label="時空城傳送順序">
+    ${steps.map(([level,action],i)=>`<li><span class="tc-step-no">${i+1}</span><span><strong>${action}</strong><small>${level}</small></span></li>`).join('')}
+   </ol>
    <div class="tc-board">
     <div class="tc-map-wrap">
      <div class="tc-mapbar">
       <div class="tc-switch" role="group" aria-label="選擇樓層">${[1,2].map(n=>`<button type="button" data-floor="${n}">${n}F</button>`).join('')}</div>
       <div class="tc-switch" role="group" aria-label="顯示地圖圖層">${Object.entries(layers).map(([k,v])=>`<button type="button" data-layer-choice="${k}">${v}</button>`).join('')}</div>
      </div>
+     <div class="tc-map-cue" id="tc-map-cue" role="status"></div>
      <div id="tc-map-picture" class="tc-map-picture"></div>
      <div class="tc-map-footer"><output id="tc-coord">移動游標或輕點地圖查看座標</output><span>東向右 · 南向下</span></div>
      <p id="tc-coverage" class="tc-coverage"></p>
      <ul class="tc-map-key" aria-label="地圖圖例">
       <li><i data-key="ground"></i>舊檔地形／物件</li><li><i data-key="walk"></i>候選可走</li><li><i data-key="blocked"></i>阻擋</li>
-      <li><i data-key="room"></i>房間傳送點</li><li id="tc-window-key"><i data-key="window"></i>符合時段（虛圈為起訖）</li><li><i data-key="portal"></i>第一層傳送表</li><li><i data-key="flag"></i>有觸發紀錄</li>
+      <li><i data-key="portal"></i>樓內傳送</li><li><i data-key="window"></i>上樓時段符合</li><li><i data-key="boundary"></i>時段交界</li>
+      <li><i data-key="closed"></i>時段不符</li><li><i data-key="transfer"></i>傳送方向（非步行路線）</li><li><i data-key="flag"></i>有觸發紀錄</li>
      </ul>
     </div>
     <aside class="tc-inspector" aria-label="時段與傳送點資料">
+     <div id="tc-coordinate-guide">
+      <section id="tc-point-info" class="tc-point-info" aria-label="所選座標"></section>
+      <div id="tc-picker"></div>
+     </div>
      <section class="tc-entry" aria-label="地面入口">
       <div id="tc-entry"></div>
       <details class="tc-entrance-reference"><summary>查看全部入口時段</summary>
@@ -63,17 +74,13 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
        <p>交界時請核對入口是否出現。</p>
       </details>
      </section>
-     <div id="tc-coordinate-guide">
-      <section id="tc-point-info" class="tc-point-info" aria-label="所選座標"></section>
-      <div id="tc-picker"></div>
-     </div>
     </aside>
    </div>
   </section>
   <div class="tc-reference">
    <details class="tc-sources"><summary>備註：資料來源與版本差異</summary>
-    <p>地面入口截圖與時段、第一層傳送座標，以及一、二層的房間時段，均以四幅攻略圖為準。房間表只列時段，沒有目的地；攻略圖也沒有列出第三層的走法。</p>
-    <p>樓層圖按 2019 年 Reader 舊檔重繪；已核對格位的地形及物件編號與舊檔吻合。空白不代表可以通行；有觸發紀錄不等於已確認傳送去向。</p>
+    <p>入口、傳送座標與時段以四幅攻略圖為準；轉層順序及監獄規則依玩家補充。第一段虛線只連接攻略表中的起點和落點，不是步行路線。上樓表沒有落點座標，不畫跨層連線。時段交界的生效瞬間未確認。</p>
+    <p>樓層圖按 2019 年 Reader 舊檔重繪；已核對格位的地形及物件編號與舊檔吻合。空白不代表可以通行；其他觸發紀錄未確認去向。</p>
     <p><a href="LifeStorm2-時空城轉場查核.md" download>下載核對記錄</a></p>
     <details><summary>查看原方向圖與第一層等距底圖</summary>
      <p>方向圖與重建底圖不表示步行路線。</p>
@@ -93,8 +100,10 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  }
  let points=new Map();
  const kind=p=>p.targets?'portal':p.times?'room':'flag';
- const pointName=p=>p.targets?'第一層傳送點':p.times?'房間傳送點':'觸發點';
- const listedTime=()=>columns.indexOf(state.time);
+ const pointStep=p=>p?.targets?1:p?.times?state.floor+1:0;
+ const pointName=p=>p.targets?'第一段 · 樓內傳送':p.times?`第${state.floor===1?'二':'三'}段 · 上${floors[state.floor]}`:'觸發點';
+ const timing=p=>p.times?roomTiming(p.times,state.time):p.targets&&!firstTarget(p.targets,state.time)?'unlisted':'';
+ const timingLabel={within:'時段符合',boundary:'時段交界',closed:'時段不符',unlisted:'時段未列'};
  function renderClock(){
   const t=dial[state.time];
   $('.tc-main-dial').innerHTML=clock(t.id);
@@ -134,7 +143,8 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   region.innerHTML=`<svg id="tc-floor-map" role="group" aria-label="時空城 ${state.floor}F 地圖，東向右、南向下" viewBox="-7 -6 ${s+10} ${s+9}" data-floor-size="${s}">
    <rect class="tc-map-ground" width="${s}" height="${s}"/>${paintLayer(m?.legacy,'old')}${paintLayer(m?.observed,'recorded')}
    <path class="tc-map-grid" d="${lines}"/><g class="tc-map-axis" aria-hidden="true">${numbers}</g>
-   <g class="tc-markers">${markers}</g></svg>`;
+   <defs><marker id="tc-transfer-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="2.5" markerHeight="2.5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+   <g class="tc-transfer" aria-hidden="true"></g><g class="tc-markers">${markers}</g></svg>`;
   const count=type=>(m?.observed?.[type]??[]).reduce((n,r)=>n+r[2],0);
   const observed=count('walk')+count('blocked')+count('conflict');
   $('#tc-coverage').textContent=m?`圖號 ${ids[state.floor]} · ${s} × ${s} 格 · 已觀察 ${observed.toLocaleString('en')} 格（${(observed*100/(s*s)).toFixed(1)}%），其中 ${count('blocked')} 格為阻擋。`:
@@ -145,33 +155,64 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   const group=(title,rows)=>rows.length?`<details class="tc-point-list"><summary>${title} <span>${rows.length} 個</span></summary>
     <div class="tc-point-options">${rows.map(p=>`<button type="button" data-point="${key(p.xy)}" aria-pressed="false">${label(p.xy)}</button>`).join('')}</div></details>`:'';
   const list=[...points.values()];
-  picker.innerHTML=group('第一層傳送表',list.filter(p=>p.targets))+group('房間傳送點',list.filter(p=>p.times))+group('其他觸發點',list.filter(p=>p.flag&&!p.targets&&!p.times));
+  picker.innerHTML=group('樓內傳送',list.filter(p=>p.targets))+group(`上${floors[state.floor]}的傳送點`,list.filter(p=>p.times))+group('其他觸發點',list.filter(p=>p.flag&&!p.targets&&!p.times));
+ }
+ function showTransfer(start,land){
+  const overlay=$('.tc-transfer');
+  if(!land){overlay.innerHTML='';return;}
+  const [x,y]=start.map(n=>n+.5),[a,b]=land.map(n=>n+.5);
+  const d=Math.hypot(a-x,b-y),gap=2.2;
+  const line=`M${x+(a-x)*gap/d} ${y+(b-y)*gap/d}L${a-(a-x)*gap/d} ${b-(b-y)*gap/d}`;
+  overlay.innerHTML=`<path class="tc-transfer-outline" d="${line}"/><path class="tc-transfer-line" d="${line}" marker-end="url(#tc-transfer-arrow)"/>
+   <circle class="tc-transfer-end" cx="${a}" cy="${b}" r="1.7"/><circle class="tc-transfer-dot" cx="${a}" cy="${b}" r=".55"/>`;
+ }
+ function paintCue(p,land,status){
+  const cue=$('#tc-map-cue'),stage=pointStep(p);
+  const gates=[...points.values()].filter(pin=>pin.times);
+  const n=gates.filter(pin=>timing(pin)==='within').length,b=gates.filter(pin=>timing(pin)==='boundary').length;
+  const match=`上${floors[state.floor]}：${n||b?`${n+b} 個亮圈符合圖示${b?`（${b} 個在交界）`:''}`:'這個時段沒有亮圈'}`;
+  cue.dataset.state=status||'';
+  cue.innerHTML=land?`<strong>${label(p.xy)} ${icon('arrow')} ${label(land)}</strong><span>虛線是傳送方向；落地後找上二樓的亮圈。</span>`:
+   status==='closed'?`<strong>這個點時段不符，會傳到監獄</strong><span>${match}。</span>`:
+   status==='boundary'?`<strong>符合圖示起訖，先核對遊戲畫面</strong><span>${match}。</span>`:
+   status==='within'?`<strong>${label(p.xy)} · 符合上${floors[state.floor]}時段</strong><span>攻略圖未列出該樓層的落點座標。</span>`:
+   status==='unlisted'?'<strong>第一段未列此時段</strong><span>先核對遊戲時鐘；時間不符會傳到監獄。</span>':
+   `<strong>${match}</strong><span>${state.floor===1?
+    (firstTarget(first[0][1],state.time)?'點方形標記，查看第一段傳送落點。':'第一段傳送表未列此時段，先不要進入。'):
+    '點圓形標記，核對上三樓的時段。'}</span>`;
+  for(const [i,step] of [...root.querySelectorAll('.tc-steps li')].entries()){
+   step.dataset.active=String(stage?stage===i+1:state.floor===1?i<2:i===2);
+  }
  }
  function paintPoint(){
   const p=state.selected&&points.get(key(state.selected));
+  const land=p?.targets?firstTarget(p.targets,state.time):null,status=p?timing(p):'';
+  showTransfer(p?.xy,land);
+  paintCue(p,land,status);
   for(const el of root.querySelectorAll('[data-point]')){
    el.setAttribute('aria-pressed',String(Boolean(p&&el.dataset.point===key(p.xy))));
-   if(!el.classList.contains('tc-marker'))continue;
-   const pin=points.get(el.dataset.point), match=pin.times?.find(([a,b])=>within(state.time,a,b));
-   const windowState=match?(match.includes(state.time)?'boundary':'within'):'';
+   const pin=points.get(el.dataset.point),windowState=timing(pin);
    el.dataset.window=windowState;
-   el.setAttribute('aria-label',`${pointName(pin)}，${label(pin.xy)}${windowState==='boundary'?'，所列時段的起訖':windowState==='within'?'，符合房間時段':''}`);
+   el.setAttribute('aria-label',`${pointName(pin)}，${label(pin.xy)}${windowState?'，'+timingLabel[windowState]:''}`);
+   if(el.classList.contains('tc-marker')){
+    el.querySelector('title').textContent=`${pointName(pin)} · ${label(pin.xy)}${windowState?' · '+timingLabel[windowState]:''}${pin.flag?' · 有觸發紀錄':''}`;
+   }else{
+    el.innerHTML=`${label(pin.xy)}${windowState?`<small>${timingLabel[windowState]}</small>`:''}`;
+   }
   }
   if(!p){
-   summary.innerHTML='<h2>查看傳送點</h2><p>選擇地圖上的標記，或從下方座標清單查看座標、時段和去向。</p>';
+   summary.innerHTML='<h2>查看傳送點</h2><p>先對照遊戲時鐘，再點地圖上的傳送點。時段不符會傳到監獄。</p>';
    return;
   }
-  const col=listedTime(),active=p.times?.find(([a,b])=>within(state.time,a,b));
-  const boundary=active?.includes(state.time);
   summary.innerHTML=`<h2>${pointName(p)}</h2><p class="tc-selected-xy">${label(p.xy)}</p>
-   <p class="tc-verification">現行去向未確認。${p.flag?'此處有觸發紀錄。':''}</p>
-   ${p.targets?`<div class="tc-point-fact">${col>=0?`<p>攻略表目的地：<b>${label(p.targets[col])}</b></p>`:
-    '<p>所選時段未列在第一層傳送表中。</p><small>請選對照表列出的時段；不套用相鄰欄。</small>'}
+   ${p.targets?`<div class="tc-point-fact">${land?`<p>攻略表落點：<b>${label(land)}</b></p>`:
+    '<p class="tc-time-status" data-state="unlisted">所選時段未列在第一層傳送表中。</p><small>不套用相鄰欄；時間不符會傳到監獄。</small>'}
     <details class="tc-destinations"><summary>查看八個時段</summary><ul>${columns.map((t,i)=>`<li><button type="button" data-clock="${t}">${clock(t)} ${e(dial[t].label)}</button><span>${label(p.targets[i])}</span></li>`).join('')}</ul></details></div>`:''}
-   ${p.times?`<div class="tc-point-fact"><strong>房間傳送時段</strong>
-    <p class="tc-time-status">${!active?'所選時段不在圖表列出的範圍內。':boundary?'所選圖案是時段的起點或終點；實際切換點未確認。':'所選時段在圖表列出的範圍內。'}</p>
+   ${p.times?`<div class="tc-point-fact"><strong>上${floors[state.floor]}的正確時段</strong>
+    <p class="tc-time-status" data-state="${status}">${status==='closed'?'時段不符，使用這個點會傳到監獄。':status==='boundary'?'所選圖案在時段交界；實際切換點未確認。':`時段符合，這個點通往${floors[state.floor]}。`}</p>
     <ul class="tc-window-list">${p.times.map(([a,b])=>`<li data-active="${within(state.time,a,b)}">${windowLabel(a,b)}</li>`).join('')}</ul>
-    <small>圖表未列房間的傳送去向。</small></div>`:''}`;
+    <small>圖表未列出${floors[state.floor]}的落點座標。</small></div>`:''}
+   ${p.flag?`<p class="tc-verification">${pointStep(p)?'此處有觸發紀錄。':'此處有觸發紀錄，去向未確認。'}</p>`:''}`;
  }
  function renderLayer(){
   region.dataset.layer=state.layer;
