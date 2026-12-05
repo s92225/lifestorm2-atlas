@@ -4,6 +4,13 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-06', title:'互動地圖新增時空城快捷入口',
+   summary:'時空城樓層地圖放到工具列，與隆特尼亞及葛利尼亞並列，不用打開「更多地圖」。',
+   entries:[
+    ['互動地圖工具列','#/maps','在地區選擇旁直接點「時空城」，即可開啟一、二層的樓層圖與傳送指引。']
+   ]
+  },
+  {
    date:'2026-12-05', title:'時空城新增三段傳送指引及房間變色',
    summary:'切換遊戲時段，1F、2F 的房間會即時變色；點選傳送點可查看落點或正確上樓時段。',
    entries:[
