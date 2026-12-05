@@ -59,7 +59,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
      <ul class="tc-map-key" aria-label="地圖圖例">
       <li><i data-key="ground"></i>舊檔地形／物件</li><li><i data-key="walk"></i>候選可走</li><li><i data-key="blocked"></i>阻擋</li>
       <li><i data-key="portal"></i>樓內傳送</li><li><i data-key="window"></i>上樓時段符合</li><li><i data-key="boundary"></i>時段交界</li>
-      <li><i data-key="closed"></i>時段不符</li><li><i data-key="area"></i>房間範圍</li>
+      <li><i data-key="closed"></i>時段不符</li>
       <li><i data-key="transfer"></i>傳送方向（非步行路線）</li><li><i data-key="flag"></i>有觸發紀錄</li>
      </ul>
     </div>
@@ -165,11 +165,17 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   const list=[...points.values()];
   picker.innerHTML=group('樓內傳送表',list.filter(p=>p.targets))+group(`房間傳送表 · 上${floors[state.floor]}`,list.filter(p=>p.times))+group('其他觸發點',list.filter(p=>p.flag&&!p.targets&&!p.times));
  }
- function highlightRoom(room,appearance){
+ function paintRoomHighlights(activeRoom){
   const focus=$('.tc-room-focus');
-  if(!room||!reconstruction?.[ids[state.floor]]){focus.innerHTML='';return;}
-  const [gate,[x,y,w,h]]=room,inset=.4;
-  focus.innerHTML=`<rect data-room="${key(gate)}" data-room-kind="${appearance}" x="${x+inset}" y="${y+inset}" width="${w-inset*2}" height="${h-inset*2}" rx=".8"/>`;
+  if(!reconstruction?.[ids[state.floor]]){focus.innerHTML='';return;}
+  const inset=.4;
+  focus.innerHTML=roomAreas[state.floor].map(room=>{
+   const [gate,[x,y,w,h]]=room,gateKey=key(gate);
+   const status=timing(points.get(gateKey)),selected=room===activeRoom;
+   if(status==='closed'&&!selected)return '';
+   return `<rect data-room="${gateKey}" data-room-state="${status}" data-selected="${selected}"
+    x="${x+inset}" y="${y+inset}" width="${w-inset*2}" height="${h-inset*2}" rx=".8"/>`;
+  }).join('');
  }
  function showTransfer(start,land){
   const overlay=$('.tc-transfer');
@@ -184,7 +190,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   const cue=$('#tc-map-cue'),stage=pointStep(p);
   const gates=[...points.values()].filter(pin=>pin.times);
   const n=gates.filter(pin=>timing(pin)==='within').length,b=gates.filter(pin=>timing(pin)==='boundary').length;
-  const match=`上${floors[state.floor]}：${n||b?`${n+b} 個亮圈符合圖示${b?`（${b} 個在交界）`:''}`:'這個時段沒有亮圈'}`;
+  const match=`上${floors[state.floor]}：${n||b?[n&&`${n} 間房符合時段`,b&&`${b} 間房在時段交界`].filter(Boolean).join('；'):'此時段沒有符合的房間'}`;
   cue.dataset.state=status||'';
   const gateStatus=gate?timing(gate):'';
   cue.innerHTML=land?`<strong>${label(p.xy)} ${icon('arrow')} ${label(land)}</strong><span>${gate?
@@ -215,7 +221,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   const land=p?.targets?firstTarget(p.targets,state.time):null,status=p?timing(p):'';
   const room=selectedRoom(p,land),gate=room?points.get(key(room[0])):null;
   showTransfer(p?.xy,land);
-  highlightRoom(room,land?'landing':status);
+  paintRoomHighlights(room);
   paintCue(p,land,status,gate);
   for(const el of root.querySelectorAll('[data-point]')){
    el.setAttribute('aria-pressed',String(Boolean(p&&el.dataset.point===key(p.xy))));
