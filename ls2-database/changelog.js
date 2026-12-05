@@ -4,6 +4,14 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-05', title:'時空城新增一、二層互動地圖',
+   summary:'用左右箭頭切換遊戲時段，查四個地面入口、第一層傳送座標，以及兩層的房間傳送時段。',
+   entries:[
+    ['時空城互動地圖','#/maps/timecastle','可切換一、二層，查看舊底圖、實地紀錄，或把兩者疊合。'],
+    ['遊戲時段與傳送點','#/maps/timecastle?floor=2','入口附截圖；傳送資料以四幅攻略圖為準。未確認去向的傳送點只標座標，不畫連線。']
+   ]
+  },
+  {
    date:'2026-12-03', title:'更新二轉規劃器、三轉路線及玩家回報',
    summary:'二轉支援分開追蹤多個砂時鐘及規劃魔法之羽；三轉新增黑島、白島的逐層走法。另補充任務及掉寶資料。',
    entries:[

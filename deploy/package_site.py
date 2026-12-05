@@ -13,6 +13,8 @@ RESEARCH_DOWNLOADS = (
     'legacy-source-index-2026-11-16.json',
     'reader-dungeon-pairing.json',
 )
+TIMECASTLE_ASSETS = ('reconstruction.json', 'entrances-guide.png', 'direction.gif', '1626.webp')
+RETIRED_TIMECASTLE_ART = {'red.gif', 'blue.gif', *(f't{n:02}.gif' for n in range(1, 10))}
 HOME = b"""<!DOCTYPE html><html lang="zh-HK"><meta charset="utf-8"><title>LifeStorm 2</title>
 <meta http-equiv="refresh" content="0; url=ls2-database/atlas-preview.html">
 <a href="ls2-database/atlas-preview.html">LifeStorm 2</a></html>"""
@@ -22,15 +24,18 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('output', type=Path)
     out = p.parse_args().output
-    for f in ['atlas-preview.html','assets/timecastle/t01.gif','assets/govan/9500.webp']:
+    for f in ['atlas-preview.html', 'assets/govan/9500.webp',
+              *(f'assets/timecastle/{name}' for name in TIMECASTLE_ASSETS)]:
         if not (ATLAS/f).is_file():
             p.error('Missing local runtime file: '+f)
     entry = ATLAS/'atlas-preview.html'
     files = [entry] + [ATLAS / url.split('?')[0] for url in re.findall(
         r'<(?:link\s+rel="stylesheet"\s+href|script\s+src)="([^"]+)"', entry.read_text(encoding='utf-8'))]
     files += list(ATLAS.glob('LifeStorm2-*.md'))
+    timecastle_art = ATLAS / 'assets/timecastle'
     files += [f for f in (ATLAS/'assets').rglob('*') if f.is_file() and
-              f.suffix.lower() in {'.gif','.jpg','.jpeg','.png','.webp','.svg','.woff2','.txt','.json'}]
+              f.suffix.lower() in {'.gif','.jpg','.jpeg','.png','.webp','.svg','.woff2','.txt','.json'} and
+              not (f.parent == timecastle_art and f.name in RETIRED_TIMECASTLE_ART)]
     for name in RESEARCH_DOWNLOADS:
         evidence = ATLAS / 'research' / name
         if not evidence.is_file():
