@@ -4,11 +4,11 @@ const {chromium}=require(path.join(process.env.LS2_QA,'node_modules/playwright-c
 const url=process.env.LS2_ATLAS_URL??'http://127.0.0.1:8766/ls2-database/atlas-preview.html';
 const route='#/maps/timecastle';
 global.window=global;
-require('../timecastle-data.js');
 require('../timecastle-clock-data.js');
-const {phases,entrances}=LS2TimeCastle;
-const {dial,columns,first,rooms,within}=LS2CastleClock;
-assert.deepEqual(Object.values(entrances).map(x=>x.xy),[[396,694],[1156,1263],[1126,615],[540,533]]);
+const {dial,sites,columns,first,rooms,within}=LS2CastleClock;
+assert.deepEqual(Object.values(sites).map(x=>[x.name,...x.xy]),[
+ ['叢林地帶',1156,1263],['無人之村',1126,615],['魔女之島',540,533],['雪原地帶',396,694]
+]);
 assert.equal(dial.length,15);
 assert.deepEqual(columns,[2,4,5,7,9,11,13,0]);
 assert.ok(first.every(([,targets])=>targets.length===8));
@@ -25,30 +25,26 @@ assert.equal(within(1,14,0),false);
  try{
   const p=await b.newPage({viewport:{width:1440,height:1040}});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
-  const loc=s=>p.locator(s), info=loc('#tc-point-info'), sky=loc('#tc-sky-label'), routeSky=loc('#tc-direction-sky-label');
-  const step=(n,scope='coordinates')=>loc(`[data-sky-scope="${scope}"] [data-time-step="${n}"]`);
-  const seek=async(items,id)=>{
-   const scope=items===phases?'directions':'coordinates', output=items===phases?routeSky:sky;
-   const label=await output.innerText();
-   const from=items.findIndex(item=>item.label===label), to=items.findIndex(item=>item.id===id);
-   assert.ok(from>=0&&to>=0);
-   const forward=(to-from+items.length)%items.length, back=(from-to+items.length)%items.length;
-   for(let i=0;i<Math.min(forward,back);i++)await step(forward<=back?1:-1,scope).click();
-   assert.equal(await output.innerText(),items[to].label);
+  const loc=s=>p.locator(s), info=loc('#tc-point-info'), sky=loc('#tc-sky-label');
+  const step=n=>loc(`[data-time-step="${n}"]`);
+  const setTime=async to=>{
+   const label=await sky.innerText(),from=dial.findIndex(item=>item.label===label);
+   assert.ok(from>=0&&dial[to]);
+   const forward=(to-from+dial.length)%dial.length,back=(from-to+dial.length)%dial.length;
+   for(let i=0;i<Math.min(forward,back);i++)await step(forward<=back?1:-1).click();
+   assert.equal(await sky.innerText(),dial[to].label);
   };
-  const setTime=n=>seek(dial,n);
   const pin=(x,y)=>loc('#tc-floor-map [data-point="'+x+','+y+'"]');
   await p.goto(url+'#/maps');await loc('.world-more > summary').click();
   await p.getByRole('link',{name:'時空城轉場'}).click();
   await loc('#tc-floor-map .tc-layer-recorded path').first().waitFor({state:'attached'});
-  assert.ok(await loc('#tc-lamp').isHidden());
-  assert.equal(await loc('.tc-time-controls select:visible').count(),0);
-  assert.ok(await loc('#tc-route summary').isVisible());
-  assert.equal(await loc('#tc-coordinate-guide #tc-route').count(),1);
-  for(const [time,name] of [[2,'叢林'],[4,'無人小村'],[10,'魔女之島'],[12,'雪原']]){
+  assert.equal(await loc('#tc-route, #tc-lamp, .tc-time-controls select').count(),0);
+  assert.equal(await loc('.tc-clock-stepper').count(),1);
+  for(const [time,name,xy] of [[2,'叢林地帶','東 1156 · 南 1263'],[4,'無人之村','東 1126 · 南 615'],[10,'魔女之島','東 540 · 南 533'],[12,'雪原地帶','東 396 · 南 694']]){
    await setTime(time);
    assert.equal(await loc('#tc-entry .tc-entry-shot img').count(),1);
    const shot=loc('#tc-entry .tc-entry-shot img');
+   assert.match(await loc('#tc-entry li').innerText(),new RegExp(name+'\\s*'+xy));
    assert.equal(await shot.getAttribute('alt'),name+'的時空城入口截圖');
    assert.ok(await shot.evaluate(async im=>{await im.decode();return im.naturalWidth===810&&im.naturalHeight===1000;}));
   }
@@ -63,19 +59,19 @@ assert.equal(within(1,14,0),false);
   assert.equal(await loc('#tc-picker details').last().locator('button').count(),2);
   assert.doesNotMatch(await loc('#tc-picker details').last().textContent(),/東 65/);
   await pin(65,74).click();
-  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*舊表目的地：東 83 · 南 49/);
+  assert.match(await info.innerText(),/現行去向未確認。此處有觸發紀錄。[\s\S]*攻略表目的地：東 83 · 南 49/);
   for(const [xy,targets] of first){
    await pin(...xy).focus();await p.keyboard.press('Enter');
    assert.match(await info.locator('.tc-verification').innerText(),/^現行去向未確認。/);
    for(const [i,[x,y]] of targets.entries()){
     await setTime(columns[i]);
-    assert.match(await info.innerText(),new RegExp(`舊表目的地：東 ${x} · 南 ${y}`));
+    assert.match(await info.innerText(),new RegExp(`攻略表目的地：東 ${x} · 南 ${y}`));
    }
   }
   await pin(26,23).click();await setTime(3);
   assert.equal(await loc('#tc-entry .tc-entry-shot').count(),2);
-  assert.match(await info.innerText(),/沒有對應欄位/);
-  assert.match(await loc('#tc-entry').innerText(),/入口交界[\s\S]*叢林[\s\S]*無人小村|入口交界[\s\S]*叢林[\s\S]*無人之村/);
+  assert.match(await info.innerText(),/未列在第一層傳送表中/);
+  assert.match(await loc('#tc-entry').innerText(),/入口交界[\s\S]*叢林地帶[\s\S]*無人之村/);
   await info.getByText('查看八個時段').click();
   await info.locator('[data-clock="2"]').click();
   assert.equal(await sky.innerText(),dial[2].label);
@@ -122,59 +118,32 @@ assert.equal(within(1,14,0),false);
     await loc('.tc-workbench').screenshot({path:path.join(process.env.LS2_ATLAS_QA,'timecastle-2f-'+width+'.png')});
    }
   }
-  // Existing links now open the guide within the same map; the two clocks stay independent.
-  await p.goto(url+route+'?phase=t05&lamp=blue&view=indoor');
-  assert.equal(await loc('#tc-route').getAttribute('open'),'');
-  assert.equal(await loc('.tc-time-controls select:visible').count(),1);
-  assert.ok(await p.getByRole('button',{name:'上一個路線天空圖樣'}).isVisible());
-  assert.equal(await loc('[data-floor="1"]').getAttribute('aria-pressed'),'true');
-  assert.equal(await routeSky.innerText(),phases[4].label);
-  assert.equal(await loc('#tc-lamp').inputValue(),'blue');
-  await step(-1,'directions').press('ArrowLeft');
-  assert.equal(await routeSky.innerText(),phases[3].label);
-  assert.equal(await sky.innerText(),dial[2].label);
-  assert.match(await loc('#tc-entry').innerText(),/叢林/);
-  assert.equal(await loc('#tc-lamp').inputValue(),'blue');
-  assert.equal(await step(-1,'directions').evaluate(el=>el===document.activeElement),true);
-  assert.equal(await loc('#tc-entry').count(),1);
-  assert.equal(await loc('.tc-stages').getByText('大地圖入口',{exact:true}).count(),0);
+  // Legacy bookmarks still open the intended map view, ignoring unrelated guide parameters.
+  await p.goto(url+route+'?floor=2&time=14&layer=mix&point=57%2C29&guide=directions&phase=t03&lamp=red');
+  await loc('#tc-floor-map .tc-layer-recorded path').first().waitFor({state:'attached'});
+  assert.equal(await loc('[data-floor="2"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await loc('[data-layer-choice="mix"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await sky.innerText(),dial[14].label);
+  assert.match(await info.innerText(),/東 57 · 南 29/);
+  assert.equal(await loc('#tc-entry .tc-entry-shot img').count(),2);
+  assert.match(await loc('#tc-entry').innerText(),/雪原地帶[\s\S]*叢林地帶/);
+  assert.equal(await loc('#tc-route, #tc-lamp').count(),0);
+  await step(1).press('ArrowRight');
+  assert.equal(await sky.innerText(),dial[0].label);
+  assert.equal(await step(1).evaluate(el=>el===document.activeElement),true);
+  const query=new URLSearchParams(new URL(p.url()).hash.split('?')[1]);
+  assert.deepEqual(Object.fromEntries(query),{floor:'2',time:'0',layer:'mix',point:'57,29'});
   const allEntrances=loc('.tc-entrance-reference');
   await allEntrances.locator('summary').click();
   assert.equal(await allEntrances.locator('dt:visible').count(),4);
-  for(const {id,ghost} of phases){
-   await seek(phases,id);
-   await loc('#tc-lamp').selectOption(ghost[1]);
-   assert.equal(await loc('#tc-result [data-gate-state]').getAttribute('data-gate-state'),'matched');
-   const third=loc('#tc-result .tc-stages li').last(), recorded=await third.innerText();
-   assert.match(recorded,/狂氣之壁/);
-   await loc('#tc-lamp').selectOption(ghost[1]==='blue'?'red':'blue');
-   assert.equal(await loc('#tc-result [data-gate-state]').getAttribute('data-gate-state'),'unknown');
-   assert.equal(await third.innerText(),recorded,'lamp selection must not change the recorded directions from 2F');
-  }
-  await step(1,'directions').click();
-  assert.equal(await routeSky.innerText(),phases[0].label);
-  assert.equal(new URLSearchParams(p.url().split('?').at(-1)).get('phase'),phases[0].id);
-  await step(-1,'directions').click();
-  assert.equal(await routeSky.innerText(),phases.at(-1).label);
-  for(const width of [320,390,1440]){
-   await p.setViewportSize({width,height:1040});
-   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
-   if(process.env.LS2_ATLAS_QA&&width===390)await loc('#tc-route').screenshot({path:path.join(process.env.LS2_ATLAS_QA,'timecastle-route-mobile.png')});
-  }
-  await loc('#tc-route > summary').click();
-  assert.equal(await sky.innerText(),dial[2].label);
-  assert.equal(await allEntrances.count(),1);
-  assert.ok(await allEntrances.locator('dt').first().isVisible());
-  assert.ok(await loc('#tc-result').isHidden());
-  await loc('#tc-route > summary').click();
-  await p.waitForFunction(()=>location.hash.includes('guide=directions'));
-  await p.reload();
-  assert.ok(await loc('#tc-result').isVisible());
-  await pin(65,74).click();
-  assert.ok(await loc('#tc-result').isVisible());
-  assert.match(await info.innerText(),/東 65 · 南 74/);
   await loc('.tc-sources > summary').click();
-  assert.doesNotMatch(await loc('#atlas-subpage').textContent(),/插件/);
+  assert.doesNotMatch(await loc('#atlas-subpage').textContent(),/插件|紅燈|藍燈|燈色|狂氣之壁|命珠之間/);
+  await loc('.tc-sources details summary').click();
+  const archive=await loc('.tc-archive img').all();
+  assert.equal(archive.length,2);
+  for(const img of archive){
+   assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
+  }
   assert.equal(await loc('.tc-reference details').count(),2,'only source notes and the nested archived art remain below the map');
   assert.deepEqual(errors,[]);
   // The code-only repository can open the guide even when the ignored geometry asset is absent.
@@ -186,6 +155,6 @@ assert.equal(within(1,14,0),false);
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
   await pin(57,29).click();
   assert.match(await info.innerText(),/房間傳送時段/);
-  console.log('PASS: four entrance photos, one-panel guide and old bookmarks, independent clocks, lamp checks only for arrival at 2F, all 64 timed destinations, map layers, 320–1440px and missing-asset fallbacks.');
+  console.log('PASS: four entrance photos, 64 documented destinations, 1F/2F map layers and room windows, single clock, legacy bookmarks, archived maps, 320–1440px layouts, and missing-asset fallbacks.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

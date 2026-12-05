@@ -35,7 +35,7 @@ const localLink=r=>'#/maps/place-'+r.id;
 function shell(region,placeId){
  const local=placeId&&byId.get(placeId),r=data.regions[region];
  const archiveLink=dungeonArchive?`<a class="world-route-list world-archive-link" href="#/maps/archive">${icon('image')}舊攻略圖</a>`:'';
- const timeCastleLink=window.LS2TimeCastle?`<a class="world-route-list" href="#/maps/timecastle">${icon('bolt')}時空城轉場</a>`:'';
+ const timeCastleLink=window.mountLS2TimeCastle?`<a class="world-route-list" href="#/maps/timecastle">${icon('bolt')}時空城轉場</a>`:'';
  return `<section class="world-shell ${local?'local-world':''}">
  ${!local?`<div class="world-toolbar"><nav class="world-regions" aria-label="大地圖地區">${Object.entries(data.regions).map(([key,v])=>`<a href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('')}</nav><details class="world-more"><summary>更多地圖</summary><div class="world-map-links"><a class="world-route-list" href="#/maps/routes">${icon('list')}樓層列表</a>${timeCastleLink}${archiveLink}<a class="world-route-list" href="#/entry/quest-explorer">${icon('flag')}二轉導師路線</a></div></details></div>`:''}
  <div class="world-layout"><div class="world-canvas-wrap">

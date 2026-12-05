@@ -374,7 +374,7 @@
     category('map','世界地圖、地標與交通','fold-map'),
     link('#/maps/routes','迷宮樓層','查看樓層及步行路線','dungeon-stairs'),
     link('#/maps/archive','舊攻略圖','按地區查找原圖','archive-plates'),
-    link('#/maps/timecastle','時空城轉場','時段、燈號及傳送去向','time-gate'),
+    link('#/maps/timecastle','時空城轉場','入口時段、樓層地圖與傳送座標','time-gate'),
     category('place','村莊、商店與座標','village'),
     link('#/catalogue/monsters','怪物與掉寶','按怪物或寶物名稱查找掉落','monster-loot')
    ])}</div>${window.LS2Changelog.render({preview:true})}`;

@@ -12,6 +12,12 @@
   ['月亮在左','#171d38','#405d70','moon',14],['月亮快從左側消失','#15223c','#b8c6c9','moon',4],
   ['夜色泛白','#344b59','#edf0ee']
  ].map(([label,start,end,body,x],id)=>({id,label,start,end,body,x}));
+ const sites={
+  jungle:{name:'叢林地帶',xy:[1156,1263]},
+  village:{name:'無人之村',xy:[1126,615]},
+  island:{name:'魔女之島',xy:[540,533]},
+  snow:{name:'雪原地帶',xy:[396,694]}
+ };
  const entrances=[['jungle',0,3],['village',3,7],['island',7,11],['snow',11,0]];
  // The eight columns are shown in the same order as the first-floor plate.
  const columns=[2,4,5,7,9,11,13,0];
@@ -37,5 +43,5 @@
   ]
  };
  const within=(t,from,to)=>from<to?t>=from&&t<=to:t>=from||t<=to;
- window.LS2CastleClock={dial,entrances,columns,first,rooms,within};
+ window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,within};
 })();
