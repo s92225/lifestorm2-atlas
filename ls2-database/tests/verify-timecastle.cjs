@@ -5,7 +5,7 @@ const url=process.env.LS2_ATLAS_URL??'http://127.0.0.1:8766/ls2-database/atlas-p
 const route='#/maps/timecastle';
 global.window=global;
 require('../timecastle-clock-data.js');
-const {dial,sites,columns,first,rooms,within,firstTarget,roomTiming}=LS2CastleClock;
+const {dial,sites,columns,first,rooms,roomAreas,within,firstTarget,roomTiming,nextRoomWindow}=LS2CastleClock;
 assert.deepEqual(Object.values(sites).map(x=>[x.name,...x.xy]),[
  ['叢林地帶',1156,1263],['無人之村',1126,615],['魔女之島',540,533],['雪原地帶',396,694]
 ]);
@@ -26,6 +26,17 @@ assert.equal(roomTiming(rooms[1][0][1],6),'closed');
 assert.equal(roomTiming(rooms[2][2][1],10),'within');
 assert.equal(roomTiming(rooms[2][2][1],9),'boundary');
 assert.equal(roomTiming(rooms[2][2][1],4),'closed');
+assert.deepEqual(nextRoomWindow(rooms[1][7][1],4),[5,6]);
+assert.deepEqual(nextRoomWindow(rooms[2][2][1],1),[5,6]);
+assert.deepEqual(nextRoomWindow(rooms[1][1][1],14),[0,1]);
+const unique=rows=>[...new Set(rows.map(xy=>xy.join(',')))].sort();
+assert.deepEqual(unique(roomAreas[1].map(([, ,land])=>land)),unique(first.flatMap(([,targets])=>targets)));
+for(const floor of [1,2]){
+ assert.deepEqual(roomAreas[floor].map(([gate])=>gate),rooms[floor].map(([gate])=>gate));
+ for(const [gate,[x,y,w,h],land] of roomAreas[floor]){
+  for(const [a,b] of [gate,...(land?[land]:[])])assert.ok(a>=x&&a<x+w&&b>=y&&b<y+h);
+ }
+}
 
 (async()=>{
  const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -43,6 +54,7 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
   };
   const pin=(x,y)=>loc('#tc-floor-map [data-point="'+x+','+y+'"]');
   const transfer=loc('#tc-floor-map .tc-transfer-line'),landing=loc('.tc-transfer-end'),cue=loc('#tc-map-cue');
+  const roomHighlight=loc('#tc-floor-map .tc-room-focus rect');
   await p.goto(url+'#/maps');await loc('.world-more > summary').click();
   await p.getByRole('link',{name:'時空城轉場'}).click();
   await loc('#tc-floor-map .tc-layer-recorded path').first().waitFor({state:'attached'});
@@ -66,6 +78,7 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
   assert.match(await loc('#tc-coord').innerText(),/東 50 · 南 25/);
   assert.match(await info.locator('.tc-verification').innerText(),/此處有觸發紀錄，去向未確認。/);
   assert.equal(await transfer.count(),0);
+  assert.equal(await roomHighlight.count(),0);
   assert.equal(await loc('#tc-picker details').last().locator('button').count(),2);
   assert.doesNotMatch(await loc('#tc-picker details').last().textContent(),/東 65/);
   await pin(65,74).click();
@@ -79,10 +92,21 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
     assert.equal(await transfer.getAttribute('marker-end'),'url(#tc-transfer-arrow)');
     assert.equal(await landing.getAttribute('cx'),String(x+.5));
     assert.equal(await landing.getAttribute('cy'),String(y+.5));
+    assert.equal(await roomHighlight.getAttribute('data-room-kind'),'landing');
+    const inside=await roomHighlight.evaluate((r,[a,b])=>{
+     const box=r.getBBox();
+     return a>box.x&&a<box.x+box.width&&b>box.y&&b<box.y+box.height;
+    },[x+.5,y+.5]);
+    assert.ok(inside,`floor 1 landing ${x},${y} is in the highlighted room`);
    }
   }
-  await pin(26,23).click();await setTime(4);
-  assert.match(await cue.innerText(),/東 26 · 南 23[\s\S]*東 17 · 南 50[\s\S]*虛線是傳送方向/);
+  const firstTable=loc('#tc-picker details').filter({hasText:'樓內傳送表'});
+  await firstTable.locator('summary').click();
+  await firstTable.locator('[data-point="26,23"]').click();await setTime(4);
+  assert.match(await cue.innerText(),/東 26 · 南 23[\s\S]*東 17 · 南 50[\s\S]*同房上樓點：東 5 · 南 49/);
+  assert.match(await loc('#tc-coord').innerText(),/東 26 · 南 23/);
+  assert.equal(await roomHighlight.getAttribute('data-room'),'5,49');
+  assert.match(await info.innerText(),/落點房間的上樓點[\s\S]*時段不符[\s\S]*太陽快從左側消失[\s\S]*日光轉金/);
   assert.match(await loc('.tc-map-key').textContent(),/非步行路線/);
   assert.equal(await pin(95,49).getAttribute('data-window'),'boundary');
   assert.equal(await pin(10,3).getAttribute('data-window'),'closed');
@@ -93,18 +117,35 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
     await loc('.tc-workbench').screenshot({path:path.join(process.env.LS2_ATLAS_QA,'timecastle-jump-'+width+'.png')});
    }
   }
-  await pin(26,23).click();await setTime(3);
+  await info.locator('[data-room-time="5"]').click();
+  assert.equal(await sky.innerText(),dial[5].label);
+  assert.equal(await pin(5,49).getAttribute('aria-pressed'),'true','preview locks onto the room gate, not a remapped first-stage destination');
+  assert.equal(await roomHighlight.getAttribute('data-room'),'5,49');
+  assert.equal(await roomHighlight.getAttribute('data-room-kind'),'boundary');
+  assert.equal(await transfer.count(),0);
+  assert.equal(await info.locator('[data-room-time="5"]').evaluate(el=>el===document.activeElement),true);
+  await firstTable.locator('[data-point="26,23"]').click();
+  await setTime(4);
+  await info.getByRole('button',{name:/查看同房上樓點/}).click();
+  assert.equal(await pin(5,49).getAttribute('aria-pressed'),'true');
+  assert.match(await cue.innerText(),/等到「太陽快從左側消失」至「日光轉金」/);
+  await firstTable.locator('[data-point="26,23"]').click();await setTime(3);
   assert.equal(await loc('#tc-entry .tc-entry-shot').count(),2);
   assert.match(await info.innerText(),/未列在第一層傳送表中/);
   assert.equal(await transfer.count(),0);
+  assert.equal(await roomHighlight.count(),0);
   assert.match(await loc('#tc-entry').innerText(),/入口交界[\s\S]*叢林地帶[\s\S]*無人之村/);
   await info.getByText('查看八個時段').click();
   await info.locator('[data-clock="2"]').click();
   assert.equal(await sky.innerText(),dial[2].label);
+  assert.equal(await info.locator('[data-clock="2"]').getAttribute('aria-current'),'true');
   assert.match(await info.innerText(),/東 9 · 南 16/);
-  await pin(95,49).click();
+  const gateTable=loc('#tc-picker details').filter({hasText:'房間傳送表'});
+  await gateTable.locator('summary').click();
+  await gateTable.locator('[data-point="95,49"]').click();
   assert.match(await info.innerText(),/第二段 · 上二樓[\s\S]*上二樓的正確時段[\s\S]*圖表未列出二樓的落點座標/);
   assert.equal(await transfer.count(),0,'no invented walking line or cross-floor link');
+  assert.equal(await roomHighlight.getAttribute('data-room'),'95,49');
   await setTime(10);
   assert.match(await cue.innerText(),/會傳到監獄/);
   assert.match(await info.innerText(),/時段不符，使用這個點會傳到監獄/);
@@ -112,10 +153,17 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
   assert.match(await loc('#tc-coverage').innerText(),/1627.*863.*286/);
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
   assert.equal(await loc('#tc-floor-map [data-kind=flag]').count(),0);
-  await pin(30,56).click();await setTime(10);
+  assert.equal(await roomHighlight.count(),0,'changing floors clears the previous room');
+  await gateTable.locator('summary').click();
+  await gateTable.locator('[data-point="30,56"]').click();
+  await info.locator('[data-room-time="9"]').click();
+  assert.equal(await sky.innerText(),dial[9].label);
+  assert.equal(await roomHighlight.getAttribute('data-room-kind'),'boundary');
+  await setTime(10);
   assert.match(await info.innerText(),/第三段 · 上三樓[\s\S]*時段符合，這個點通往三樓/);
   assert.equal(await transfer.count(),0);
   assert.equal(await pin(30,56).getAttribute('data-window'),'within');
+  assert.equal(await roomHighlight.getAttribute('data-room'),'30,56');
   await setTime(9);assert.match(await info.innerText(),/實際切換點未確認/);
   assert.equal(await pin(30,56).getAttribute('data-window'),'boundary');
   await setTime(4);assert.match(await info.innerText(),/時段不符，使用這個點會傳到監獄/);
@@ -128,6 +176,7 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
   await p.reload();assert.equal(await loc('[data-floor="2"]').getAttribute('aria-pressed'),'true');
   assert.equal(await sky.innerText(),dial[4].label);assert.equal(await loc('[data-layer-choice=recorded]').getAttribute('aria-pressed'),'true');
   assert.match(await info.innerText(),/東 30 · 南 56/);
+  await roomHighlight.waitFor({state:'visible'});
   await loc('[data-layer-choice=mix]').click();
   await pin(57,29).click();await setTime(1);
   assert.equal(await info.locator('.tc-verification').count(),0);
@@ -186,6 +235,7 @@ assert.equal(roomTiming(rooms[2][2][1],4),'closed');
   assert.equal(await loc('#tc-floor-map .tc-marker').count(),4);
   await pin(57,29).click();
   assert.match(await info.innerText(),/上三樓的正確時段/);
-  console.log('PASS: three-stage guide, 64 documented dashed transfers, timed gates to 2F/3F, boundary/prison warnings, entrance photos, map layers, legacy bookmarks, 320–1440px layouts and fallbacks.');
+  assert.equal(await roomHighlight.count(),0,'unavailable terrain must not suggest a room footprint');
+  console.log('PASS: room highlight for 64 mapped transfers and gates on both floors, next correct windows and previews, warning states, map layers, legacy bookmarks, and 320–1440px layouts.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

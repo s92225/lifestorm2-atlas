@@ -42,9 +42,26 @@
    [[30,56],[[5,6],[9,11],[14,0]]],[[3,29],[[4,5],[11,12],[0,1]]]
   ]
  };
+ // Reference footprints traced from the old floor maps. Bounds are [x,y,width,height]
+ // in map cells; sharing a footprint does not assert a walkable route to its gate.
+ const roomAreas={
+  1:[
+   [[10,3],[0,0,20,20],[9,16]],[[50,4],[40,0,20,20],[49,17]],[[90,7],[80,0,20,20],[90,16]],
+   [[95,49],[80,40,20,20],[83,49]],[[90,94],[80,80,20,20],[90,83]],[[50,94],[40,80,20,20],[49,82]],
+   [[10,94],[0,80,20,20],[10,83]],[[5,49],[0,40,21,20],[17,50]]
+  ],
+  2:[
+   [[30,2],[20,0,20,9]],[[57,29],[49,20,11,19]],
+   [[30,56],[20,51,20,9]],[[3,29],[0,20,11,19]]
+  ]
+ };
  const within=(t,from,to)=>from<to?t>=from&&t<=to:t>=from||t<=to;
  const firstTarget=(targets,t)=>targets[columns.indexOf(t)]??null;
  const roomTiming=(times,t)=>times.some(([a,b])=>t!==a&&t!==b&&within(t,a,b))?'within':
   times.some(([a,b])=>t===a||t===b)?'boundary':'closed';
- window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,within,firstTarget,roomTiming};
+ const nextRoomWindow=(times,t)=>{
+  const wait=([a])=>(a-t+dial.length)%dial.length;
+  return times.reduce((next,window)=>wait(window)<wait(next)?window:next);
+ };
+ window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,roomAreas,within,firstTarget,roomTiming,nextRoomWindow};
 })();
