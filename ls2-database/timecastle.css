@@ -8,16 +8,18 @@
 .tc-time-label{display:grid;gap:5px;color:var(--folio-ink,var(--text))}
 .tc-time-label p{margin:0}
 .tc-time-label p,.tc-coverage,.tc-map-key,.tc-map-footer,.tc-entry li span,.tc-inspector small,.tc-destinations li span,.tc-direction-note{font-size:13px;color:var(--muted)}
-.tc-time-controls{display:flex;align-items:center;min-width:0;gap:6px}
-.tc-time-controls select{width:clamp(132px,25vw,220px);max-width:100%;min-height:44px}
-#tc-lamp{width:auto;min-width:76px}
+.tc-time-controls{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:6px}
+.tc-clock-stepper{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;width:300px;max-width:100%}
+.tc-clock-display{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;color:var(--folio-ink,var(--text));font-size:14px;font-weight:550}
+#tc-sky-label{line-height:1.35;min-width:0}
+#tc-lamp{width:auto;min-width:76px;min-height:44px}
 .tc-time-controls button,.tc-switch button{min-height:44px;cursor:pointer;border:1px solid var(--control);background:var(--panel);border-radius:6px;padding:0 9px}
 .tc-time-controls button{display:grid;place-items:center;width:44px;flex:none}
 .tc-time-controls button[data-time-step="-1"] .icon{transform:rotate(180deg)}
 .tc-time-controls button:hover,.tc-switch button:hover,.tc-point-options button:hover,.tc-destinations button:hover{background:var(--hover)}
 .tc-dial{display:inline-block;width:38px;height:auto;vertical-align:middle;flex:none}
 .tc-main-dial{display:grid;place-items:center;width:47px;height:38px;background:#eeece4;border-radius:6px;flex:none}
-.tc-main-phase img{display:block;width:38px;height:auto;image-rendering:pixelated}
+.tc-main-dial img{display:block;width:38px;max-width:100%;height:auto;image-rendering:pixelated}
 .tc-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,340px);align-items:start}
 .tc-map-wrap{min-width:0;border-right:1px solid var(--border);padding:12px}
 .tc-mapbar,.tc-map-footer{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
@@ -107,7 +109,7 @@
  .tc-inspector{padding:11px}
  .tc-timebar{padding:9px 10px}
  .tc-time-controls{width:100%}
- .tc-time-controls select{flex:1;min-width:0;width:0}
+ .tc-clock-stepper{flex:1 1 229px;width:auto}
  #tc-lamp{flex:none}
 }
 @media(max-width:360px){

@@ -40,16 +40,16 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
     <div class="tc-time-label"><div class="tc-switch" role="group" aria-label="攻略查閱方式">
      ${Object.entries(guides).map(([k,v])=>`<button type="button" data-guide="${k}">${v}</button>`).join('')}
     </div><p id="tc-guide-help"></p></div>
-    <div class="tc-time-controls" id="tc-coordinate-controls">
-     <button type="button" data-time-step="-1" aria-label="上一個遊戲時段">${icon('arrow')}</button>
-     <span class="tc-main-dial" aria-hidden="true"></span>
-     <select id="tc-clock" aria-label="選擇遊戲時段">${dial.map(t=>`<option value="${t.id}">${e(t.label)}</option>`).join('')}</select>
-     <button type="button" data-time-step="1" aria-label="下一個遊戲時段">${icon('arrow')}</button>
-    </div>
-    <div class="tc-time-controls" id="tc-direction-controls" hidden>
-     <span class="tc-main-dial tc-main-phase" aria-hidden="true"></span>
-     <select id="tc-phase" aria-label="選擇天空圖樣">${phases.map(p=>`<option value="${p.id}">${e(p.label)}</option>`).join('')}</select>
-     <select id="tc-lamp" aria-label="選擇魔法陣燈色">${Object.entries(lamps).reverse().map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    <div class="tc-time-controls">
+     <div class="tc-clock-stepper" role="group" aria-label="切換遊戲時段">
+      <button type="button" data-time-step="-1">${icon('arrow')}</button>
+      <div class="tc-clock-display">
+       <span class="tc-main-dial" aria-hidden="true"></span>
+       <output id="tc-sky-label" aria-live="polite" aria-atomic="true"></output>
+      </div>
+      <button type="button" data-time-step="1">${icon('arrow')}</button>
+     </div>
+     <select id="tc-lamp" aria-label="選擇魔法陣燈色" hidden>${Object.entries(lamps).reverse().map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
     </div>
    </div>
    <div class="tc-board">
@@ -111,8 +111,13 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  const pointName=p=>p.targets?'第一層傳送點':p.times?'房間傳送點':'觸發點';
  const listedTime=()=>columns.indexOf(state.time);
  function renderClock(){
-  $('#tc-clock').value=String(state.time);
-  $('#tc-coordinate-controls .tc-main-dial').innerHTML=clock(state.time);
+  const direction=state.guide==='directions';
+  const t=direction?state.phase:dial[state.time];
+  $('.tc-main-dial').innerHTML=direction?img(t.id,'tc-sky'):clock(t.id);
+  $('#tc-sky-label').textContent=t.label;
+  const name=direction?'天空圖樣':'遊戲時段';
+  $('[data-time-step="-1"]').setAttribute('aria-label','上一個'+name);
+  $('[data-time-step="1"]').setAttribute('aria-label','下一個'+name);
  }
  function renderEntry(){
   const direction=state.guide==='directions';
@@ -184,9 +189,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  const route=p=>p?`打破${dirs[p[0]]}方狂氣之壁 → ${dirs[p[1]]}方魔法陣`:'<span class="tc-unrecorded">去向未確認</span>';
  function renderDirections(){
   const {phase,lamp}=state, matches=phase.ghost[1]===lamp;
-  $('#tc-phase').value=phase.id;
   $('#tc-lamp').value=lamp;
-  $('.tc-main-phase').innerHTML=img(phase.id,'tc-sky');
   $('#tc-result').innerHTML=`<ol class="tc-stages">
    <li><span class="tc-icon">${icon('map')}</span><div><h3>第一層魔法陣</h3><dl>
     <div><dt>角</dt><dd>${phase.horn?dirs[phase.horn]+'方魔法陣':unset}</dd></div><div><dt>刃</dt><dd>${phase.blade?dirs[phase.blade]+'方魔法陣':unset}</dd></div></dl></div></li>
@@ -199,10 +202,11 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  function renderGuide(){
   const direction=state.guide==='directions';
   for(const b of root.querySelectorAll('[data-guide]'))b.setAttribute('aria-pressed',String(state.guide===b.dataset.guide));
-  for(const id of ['#tc-coordinate-controls','#tc-coordinate-guide','#tc-window-key'])$(id).hidden=direction;
-  for(const id of ['#tc-direction-controls','#tc-result'])$(id).hidden=!direction;
-  $('#tc-guide-help').textContent=direction?'選擇天空圖樣和燈色。此表沒有逐點對應地圖座標。':'按遊戲時鐘的圖案選擇；未換算成鐘點。';
-  if(direction)renderDirections();else renderClock();
+  for(const id of ['#tc-coordinate-guide','#tc-window-key'])$(id).hidden=direction;
+  for(const id of ['#tc-lamp','#tc-result'])$(id).hidden=!direction;
+  $('#tc-guide-help').textContent=direction?'用左右箭頭切換天空圖樣，再選擇燈色。此表沒有逐點對應地圖座標。':'用左右箭頭切換遊戲時段；未換算成鐘點。';
+  renderClock();
+  if(direction)renderDirections();
   renderEntry();
   paintPoint();
  }
@@ -221,6 +225,12 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   updateURL(query);
  }
  function setTime(n){state.time=n;renderClock();renderEntry();paintPoint();sync();}
+ function stepTime(delta){
+  const wrap=(i,total)=>(i+delta+total)%total;
+  if(state.guide==='coordinates'){setTime(wrap(state.time,dial.length));return;}
+  state.phase=phases[wrap(phases.indexOf(state.phase),phases.length)];
+  renderClock();renderDirections();renderEntry();sync();
+ }
  function refresh(){drawMap();paintPicker();renderLayer();paintPoint();}
  function select(k){
   const p=points.get(k);if(!p)return;
@@ -236,12 +246,17 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   }else if(button.hasAttribute('data-floor')){
    const n=Number(button.dataset.floor);if(n!==state.floor){state.floor=n;state.selected=null;refresh();sync();}
   }else if(button.hasAttribute('data-layer-choice')){state.layer=button.dataset.layerChoice;renderLayer();sync();}
-  else if(button.hasAttribute('data-time-step'))setTime((state.time+dial.length+Number(button.dataset.timeStep))%dial.length);
+  else if(button.hasAttribute('data-time-step'))stepTime(Number(button.dataset.timeStep));
   else if(button.hasAttribute('data-clock')){
    const n=Number(button.dataset.clock);setTime(n);
    $('.tc-destinations').open=true;
    root.querySelector(`[data-clock="${n}"]`)?.focus({preventScroll:true});
   }else select(button.dataset.point);
+ });
+ $('.tc-clock-stepper').addEventListener('keydown',event=>{
+  if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+  event.preventDefault();
+  stepTime(event.key==='ArrowLeft'?-1:1);
  });
  region.addEventListener('keydown',event=>{
   const p=event.target.closest('[data-point]');
@@ -250,11 +265,9 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  });
  root.addEventListener('change',event=>{
   const target=event.target;
-  if(target.id==='tc-clock')setTime(Number(target.value));
-  else if(target.id==='tc-phase'||target.id==='tc-lamp'){
-   if(target.id==='tc-phase')state.phase=phases.find(p=>p.id===target.value);
-   else state.lamp=target.value;
-   renderDirections();renderEntry();sync();
+  if(target.id==='tc-lamp'){
+   state.lamp=target.value;
+   renderDirections();sync();
   }
  });
  function readCoord(event){
