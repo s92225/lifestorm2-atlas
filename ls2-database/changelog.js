@@ -4,6 +4,14 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-05', title:'時空城新增三段傳送指引及房間變色',
+   summary:'切換遊戲時段，1F、2F 的房間會即時變色；點選傳送點可查看落點或正確上樓時段。',
+   entries:[
+    ['一樓樓內傳送','#/maps/timecastle?floor=1&time=4&point=26%2C23','按當前時段用虛線箭頭標示傳送落點，並框出目的地房間。虛線不是步行路線。'],
+    ['一樓上二樓、二樓上三樓','#/maps/timecastle?floor=2&time=10&point=30%2C56','綠色實線表示符合時段，琥珀色虛線表示時段交界，選中的房間若時段不符則顯示灰色點線。可查看及預覽傳送點的正確時段。']
+   ]
+  },
+  {
    date:'2026-12-05', title:'時空城新增一、二層互動地圖',
    summary:'用左右箭頭切換遊戲時段，查四個地面入口、第一層傳送座標，以及兩層的房間傳送時段。',
    entries:[
