@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>葛利尼亞 · 底圖補缺預覽｜樂園圖鑑</title>
+<style>
+.stage.is-zoomed{touch-action:none}
+:root{color-scheme:dark;--canvas:#0c151b;--panel:#131f26;--line:#2c4149;--text:#ecf5f1;--quiet:#aec3c2;--accent:#94e3cc;--warm:#ead0a2;font-family:system-ui,"Microsoft JhengHei",sans-serif;background:var(--canvas);color:var(--text)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0}main,.mast{max-width:1260px;margin:auto;padding-inline:clamp(14px,4vw,44px)}
+.mast{min-height:62px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);color:var(--quiet);font-size:.88rem}.mast strong{color:var(--text)}
+.preview{color:var(--warm);border:1px solid #675941;padding:5px 9px;border-radius:999px;white-space:nowrap}
+header{padding-block:clamp(24px,5vw,48px) 20px}.eyebrow{margin:0;color:var(--accent);font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.14em}
+h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.12;margin:.18em 0 .22em}h2{font-size:clamp(1.25rem,3vw,1.7rem);margin:0}p{color:var(--quiet);line-height:1.55;margin:.4em 0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 23px;border-block:1px solid var(--line)}.facts div{padding:13px clamp(8px,2vw,22px)}.facts div+div{border-left:1px solid var(--line)}dt{font-size:.78rem;color:var(--quiet)}dd{margin:3px 0;color:var(--accent);font-size:clamp(1rem,2.5vw,1.65rem);font-weight:750;font-variant-numeric:tabular-nums}
+.card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);margin-bottom:24px}.bar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:13px 15px}.bar h2{font-size:1rem}.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{min-height:36px;min-width:38px;border:1px solid #4a6266;border-radius:7px;background:#192930;color:var(--text);font:inherit;font-size:.85rem;font-weight:630;padding:5px 10px;cursor:pointer}button:hover{border-color:var(--accent)}button[aria-pressed=true]{background:var(--accent);color:#102520;border-color:var(--accent)}button:focus-visible,.stage:focus-visible{outline:2px solid var(--warm);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+.stage{position:relative;height:clamp(350px,64svh,700px);overflow:hidden;background:#0f171b;border-block:1px solid var(--line);touch-action:pan-y;cursor:grab;user-select:none}.stage.is-held{cursor:grabbing}.canvas{position:absolute;transform-origin:0 0;isolation:isolate}.canvas img,.sample img{width:100%;height:100%;display:block;pointer-events:none}.canvas img+img,.sample img+img{position:absolute;inset:0}.mode-original .added{visibility:hidden}.mode-diff .baseline{opacity:.26}.mode-diff .added{filter:brightness(1.15)}
+.pin{position:absolute;display:block;width:14px;height:14px;border:2px solid #f5d58e;border-radius:50%;box-shadow:0 0 0 2px #131f26;background:#19162070;pointer-events:none;transform:translate(-50%,-50%)}.map-foot{padding:9px 15px;color:var(--quiet);font-size:.79rem;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.marker-key{color:var(--warm)}
+.detail{padding:17px}.detail small{font-variant-numeric:tabular-nums;color:var(--warm)}.samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}figcaption{padding:8px 11px;font-size:.82rem;color:var(--quiet)}.sample{position:relative;aspect-ratio:1568/1186;background:#0f171b}.sample img{object-fit:fill}.notice{margin-top:10px;color:var(--warm);font-weight:620}.footer{font-size:.78rem;margin:0 0 24px}
+@media(max-width:560px){.bar{align-items:flex-start}.controls{width:100%}.stage{height:420px}.samples{gap:7px}.detail{padding:10px}.map-foot{padding:8px 11px}button{min-height:42px}}
+</style>
+<div class="mast"><strong>樂園圖鑑</strong><span class="preview">本機預覽 · 未發佈</span></div>
+<main>
+ <header><p class="eyebrow">MAP 1600 · 底圖比對</p><h1>葛利尼亞</h1><p>保留原本底圖，只疊加現行遊戲核實嘅地面。唔改地標、物件或傳送資料。</p></header>
+ <dl class="facts"><div><dt>大地圖核實地格</dt><dd id="map-count">—</dd></div><div><dt>探求之門附近核實地格</dt><dd id="gate-count">—</dd></div><div><dt>新增傳送入口</dt><dd>0</dd></div></dl>
+ <section class="card" aria-labelledby="map-title">
+  <div class="bar"><h2 id="map-title">全圖比對</h2><div class="controls" aria-label="地圖顯示及縮放">
+   <button type="button" data-mode="original" aria-pressed="false">原圖</button><button type="button" data-mode="filled" aria-pressed="true">補圖後</button><button type="button" data-mode="diff" aria-pressed="false">突出新增</button>
+   <button type="button" id="zoom-in" aria-label="放大">＋</button><button type="button" id="zoom-out" aria-label="縮小">−</button><button type="button" id="zoom-reset">全圖</button><button type="button" id="locate">定位探求之門</button>
+  </div></div>
+  <div class="stage mode-filled" id="stage" tabindex="0" aria-label="葛利尼亞地圖，可拖拉或用方向鍵移動，使用加減鍵縮放">
+   <div class="canvas" id="canvas"><img class="baseline" alt="原本葛利尼亞大地圖"><img class="added" alt=""><span class="pin" id="pin" aria-hidden="true"></span></div>
+  </div>
+  <div class="map-foot"><span>拖拉移動，或用 ＋／− 縮放。原圖同新增地面係分開兩層。</span><span class="marker-key">黃圈＝查核位置，唔係傳送入口</span></div>
+ </section>
+ <section class="card detail" aria-labelledby="gate-title">
+  <h2 id="gate-title">探求之門附近</h2><small>東 1364 ／ 南 187</small>
+  <div class="samples"><figure><figcaption>原圖：地面缺圖</figcaption><div class="sample" id="gate-before"><img alt="探求之門附近原圖"><span class="pin" aria-hidden="true"></span></div></figure><figure><figcaption>補圖後：只新增地面</figcaption><div class="sample" id="gate-after"><img alt="探求之門附近補圖"><img alt=""><span class="pin" aria-hidden="true"></span></div></figure></div>
+  <p class="notice">確認有地面；未有現行入口或傳送設定。只作地標定位。</p>
+ </section>
+ <p class="footer">來源：網站現有 Reader 底圖 ＋ 經校驗嘅現行遊戲 #1600 圖塊。呢個預覽唔代表圖面有路行或已經部署。</p>
+</main>
+<script id="data" type="application/json">__REPORT_JSON__</script>
+<script>
+(()=>{
+ const data=JSON.parse(document.getElementById('data').textContent), {map,gate}=data.views;
+ const el=id=>document.getElementById(id),stage=el('stage'),canvas=el('canvas');
+ const marker=(node,v)=>{node.style.left=100*v.marker[0]/v.width+'%';node.style.top=100*v.marker[1]/v.height+'%';};
+ canvas.style.width=map.width+'px';canvas.style.height=map.height+'px';
+ canvas.querySelector('.baseline').src=map.original;canvas.querySelector('.added').src=map.fill;marker(el('pin'),map);
+ for(const id of ['gate-before','gate-after']){const f=el(id),imgs=f.querySelectorAll('img');imgs[0].src=gate.original;if(imgs[1])imgs[1].src=gate.fill;marker(f.querySelector('.pin'),gate);}
+ el('map-count').textContent=map.rendered.toLocaleString('zh-HK');el('gate-count').textContent=gate.rendered.toLocaleString('zh-HK');
+ let z=0,dx=0,dy=0,drag=null,mode='filled';
+ const min=()=>Math.min(stage.clientWidth/map.width,stage.clientHeight/map.height);
+ const clamp=(p,span,view)=>span<view?(view-span)/2:Math.min(0,Math.max(view-span,p));
+ function draw(){
+  dx=clamp(dx,map.width*z,stage.clientWidth);dy=clamp(dy,map.height*z,stage.clientHeight);
+  canvas.style.transform=`translate(${dx}px,${dy}px) scale(${z})`;
+  stage.classList.toggle('is-zoomed',z>min()*1.001);
+  el('pin').style.transform=`translate(-50%,-50%) scale(${1/z})`;el('zoom-out').disabled=z<=min()*1.001;el('zoom-in').disabled=z>=min()*16;
+ }
+ function reset(){z=min();dx=dy=0;draw();}
+ function zoom(by){const x=stage.clientWidth/2,y=stage.clientHeight/2,n=Math.min(min()*16,Math.max(min(),z*by));dx=x-(x-dx)*n/z;dy=y-(y-dy)*n/z;z=n;draw();}
+ function locate(){z=min()*9;dx=stage.clientWidth/2-map.marker[0]*z;dy=stage.clientHeight/2-map.marker[1]*z;draw();}
+ for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{
+   stage.classList.replace('mode-'+mode,'mode-'+b.dataset.mode);mode=b.dataset.mode;
+   document.querySelectorAll('[data-mode]').forEach(e=>e.setAttribute('aria-pressed',String(e===b)));
+ });
+ el('zoom-in').onclick=()=>zoom(1.5);el('zoom-out').onclick=()=>zoom(1/1.5);el('zoom-reset').onclick=reset;el('locate').onclick=locate;
+ stage.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary||(e.pointerType==='touch'&&z<=min()*1.001))return;drag=[e.pointerId,e.clientX-dx,e.clientY-dy];stage.setPointerCapture(e.pointerId);stage.classList.add('is-held');});
+ stage.addEventListener('pointermove',e=>{if(drag?.[0]===e.pointerId){dx=e.clientX-drag[1];dy=e.clientY-drag[2];draw();}});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,()=>{drag=null;stage.classList.remove('is-held');});
+ stage.addEventListener('keydown',e=>{
+  const delta={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];
+  if(delta){e.preventDefault();dx+=delta[0];dy+=delta[1];draw();}else if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();zoom(e.key==='-'?1/1.5:1.5);}else if(e.key==='0'){e.preventDefault();reset();}
+ });
+ new ResizeObserver(()=>{if(z<min())reset();else draw();}).observe(stage);reset();
+})();
+</script>
+</html>
