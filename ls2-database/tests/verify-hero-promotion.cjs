@@ -18,7 +18,7 @@ const entry='#/entry/quest-hero';
    assert.match(await guide.innerText(),/70 級可轉[\s\S]*建議 80 級以上[\s\S]*現行最低等級未確認/);
    assert.match(await p.locator('.detail-intro').innerText(),/只需完成其中一線/);
    const black=guide.getByRole('region',{name:'黑島路線'}),white=guide.getByRole('region',{name:'白島路線'});
-   assert.match(await black.innerText(),/夜間入門[\s\S]*東 180、南 697[\s\S]*首領不受魔法傷害[\s\S]*闇黑戒指/);
+   assert.match(await black.innerText(),/夜間入門[\s\S]*東 181／南 697[\s\S]*首領不受魔法傷害[\s\S]*闇黑戒指/);
    assert.match(await white.innerText(),/日間入門[\s\S]*東 1399、南 732[\s\S]*物理武器無效[\s\S]*SPACE 魔石/);
    for(const [title,total] of [['黑之神殿',15],['黑之塔',8],['白島地下道',3],['白之塔',17]]){
     const table=guide.locator('details.hero-floors').filter({hasText:title+'逐層座標'});
@@ -34,7 +34,7 @@ const entry='#/entry/quest-hero';
    await p.getByText('備註：原始記錄差異',{exact:true}).click();
    assert.match(await p.locator('.quest-accounts').innerText(),/DEF \+100[\s\S]*DEF −100/);
    if(process.env.LS2_ATLAS_QA)await p.screenshot({path:path.join(process.env.LS2_ATLAS_QA,'hero-promotion-'+width+'.png')});
-   await black.getByRole('link',{name:'黑之神殿原圖'}).click();
+   await black.getByRole('link',{name:'黑之神殿舊圖'}).click();
    await p.getByRole('heading',{name:'黑之神殿',level:1}).waitFor();
    await p.goto(base+'?feedback=open'+entry);
    await form.waitFor();

@@ -171,14 +171,15 @@
  db.gaps.system='已補入通緝犯賞金兌換；各版本懸賞、技能與限時活動仍有缺項。';
  // Ordered floor transitions from the old quest guide, not verified walking lines.
  // Coordinates are floor-local: descending and ascending can visit different parts of the same floor.
+ const ice=window.LS2IceBlack;
  const heroRoutes=[
-  {key:'black',title:'黑島路線',when:'夜間入門',style:'適合物理近戰',
+  {key:'black',title:'黑島路線',when:'舊攻略：夜間入門',style:'適合物理近戰',
    legs:[
-    ['冰原 → 黑之島','從法爾拉修洞窟（東 223–224、南 570）進入，通過洞窟內由守衛把守的階級門。從另一側（東 223、南 589）往右下，夜間進入時空門（東 180、南 697），往左上出口到黑之島（東 365、南 249）。'],
-    ['黑之神殿 → 黑之塔','到黑之神殿入口附近（東 161；南 98 或 101）。先下到最底層，再從另一側逐層上行。回到島上（東 113、南 81）後，前往黑之塔（東 270；南 70 或 71）。'],
+    ['冰原黑門（#1600）','現行資料的黑門觸發格是'+ice.xy(ice.gate.xy)+'。'+ice.gate.status+' 法爾拉修洞窟、夜間入門及島上東 365／南 249 均見於舊攻略，不是已核對的現行路線。'],
+    ['黑之島（#402）→ 黑之神殿','現行入口是 #402 '+ice.templeTiles+'，落在南翼 B1 #9000 '+ice.xy(ice.temple.to.xy)+'。同一路口回島：#9000 '+ice.xy(ice.temple.back.from)+' → #402 '+ice.xy(ice.temple.back.to)+'。其餘逐層與黑之塔走法保留作舊攻略。'],
     ['黑之間 · 闇之支配者','黑之塔下至 B6 再折返上行，到 B4 的魔法陣。入陣前可先與回復石像交談。首領不受魔法傷害，建議由近戰隊員貼身攻擊。勝出後可獲「闇之繼承者」；掉落闇黑戒指，防禦值未確認。']
    ],
-   maps:[['法爾拉修洞窟原圖','#/maps/archive-farumirazi-1'],['黑之島地圖',base+'ls2-mickis/lsdata/lsmap3s.html'],['黑之神殿原圖','#/maps/archive-black-temple-1'],['黑之塔原圖','#/maps/archive-black-tower-1']],
+   maps:[['葛莉尼亞黑門',ice.gate.href],['黑之島資料',ice.islandHref],['黑之神殿現行入口',ice.templeHref],['法爾拉修洞窟舊圖','#/maps/archive-farumirazi-1'],['黑之島舊圖',base+'ls2-mickis/lsdata/lsmap3s.html'],['黑之神殿舊圖','#/maps/archive-black-temple-1'],['黑之塔舊圖','#/maps/archive-black-tower-1']],
    floors:[
     ['黑之神殿',[
      ['B1 下行','50,50','73,69'],['B2 下行','73,69','25,88'],['B3 下行','24,88','39,88'],['B4 下行','39,88','56,86'],
@@ -213,8 +214,8 @@
  ];
  window.LS2QuestResearch={heroGuide(r,e,icon){
   if(r.id!=='quest-hero')return '';
-  const floorTable=([dungeon,rows])=>`<details class="reference-disclosure hero-floors"><summary>${e(dungeon)}逐層座標（${rows.length} 段）</summary><div class="reference-body">
-   <p>座標依次為東、南。表列落點與下一個轉場位置，並非已核對的步行線。</p>
+  const floorTable=([dungeon,rows])=>`<details class="reference-disclosure hero-floors"><summary>${e(dungeon)}逐層座標（舊攻略 · ${rows.length} 段）</summary><div class="reference-body">
+   <p>座標依次為東、南。以下是舊攻略記錄，不代表現行轉圖座標或已核對的步行線。</p>
    <table><thead><tr><th scope="col">樓層</th><th scope="col">落點</th><th scope="col">轉場位置</th><th scope="col">動作</th></tr></thead><tbody>
    ${rows.map(([level,from,to,move='下樓'])=>`<tr><th scope="row">${e(level)}</th><td>${e(from)}</td><td>${e(to??'未確認')}</td><td>${e(move)}</td></tr>`).join('')}
    </tbody></table></div></details>`;

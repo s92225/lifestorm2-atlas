@@ -79,7 +79,13 @@ function readRoute(){
   const p=new URLSearchParams(raw),id=p.get('entry');raw=lookup.has(id)?'/entry/'+id:p.get('q')?'/search?q='+encodeURIComponent(p.get('q')):'/'+(kindPage(p.get('kind'))||'home');
   history.replaceState(null,'','#'+raw);
  }
- const [path,q='']=raw.replace(/^\//,'').split('?'),parts=path.split('/');return {page:parts[0]||'home',id:parts[1],params:new URLSearchParams(q)};
+ const [path,q='']=raw.replace(/^\//,'').split('?'),parts=path.split('/');
+ const ice=window.LS2IceBlack,retired=parts[0]==='maps'&&parts[1]?.startsWith('place-')&&parts[1].slice(6);
+ if(retired&&[ice.islandId,ice.templeId].includes(retired)){
+  history.replaceState(history.state,'','#/entry/'+retired);
+  return {page:'entry',id:retired,params:new URLSearchParams()};
+ }
+ return {page:parts[0]||'home',id:parts[1],params:new URLSearchParams(q)};
 }
 function head(title,description,action=''){return `<header class="page-head"><div><h1 tabindex="-1">${e(title)}</h1><p>${e(description)}</p></div>${action}</header>`;}
 function crumb(parts){return `<nav class="breadcrumb" aria-label="所在位置"><a href="#/home">首頁</a>${parts.map(([name,url])=>`<span aria-hidden="true">/</span>${url?`<a href="${url}">${e(name)}</a>`:`<span aria-current="page">${e(name)}</span>`}`).join('')}</nav>`;}
@@ -216,6 +222,7 @@ function detail(id){
  (guided?currentPromotion+journey+(window.LS2QuestResearch?.rankEffects(r,e)??'')+'<details class="journey-notes"><summary>完整任務資料與相關條目</summary>':'')+
  `<div class="detail-layout"><article class="detail-main"><div class="visual-overview ${visuals.context(r)?.kind??'no-art'}">${visuals.feature(r)}<div><p class="detail-intro">${e(r.summary)}</p></div></div>${r.map?`<a class="primary map-cta" href="#/maps/${r.map}">${icon('map')}在本站地圖查看路線 ${icon('arrow')}</a>`:''}`+
  (window.LS2World.byId.has(r.id)&&visuals.context(r)?.kind!=='ground'?`<a class="secondary world-record-cta" href="#/maps/place-${r.id}">${icon('map')}查看地面局部圖 ${icon('arrow')}</a>`:'')+
+ (r.id===window.LS2IceBlack.islandId?'<a class="secondary map-cta" href="'+e(window.LS2IceBlack.gate.href)+'">'+icon('pin')+'查看葛莉尼亞黑門觸發位置（落點未核實）</a>':'')+
  (guided?'':currentPromotion)+heroGuide+
  (r.mentors&&window.LS2MentorPlanner?'':window.LS2QuestResearch?.rankEffects(r,e)??'')+
  (!heroGuide&&r.steps?.length?`<section class="detail-section"><h2>任務流程</h2><ol class="quest-steps">${r.steps.map(s=>`<li>${e(s)}</li>`).join('')}</ol></section>`:'')+
@@ -232,10 +239,11 @@ function dungeonOrigin(){const r=window.LS2World.byId.get(route.params.get('plac
 function worldBack(){if(routeFamily(route.id)==='temple')return '#/maps/routes';const r=dungeonOrigin();return r?'#/maps?region='+r.region+'&focus='+r.id+(r.id===handbook.entrance.id?'&view=last':''):archiveByKey.has(route.id)?'#/maps/archive':'#/maps';}
 function dungeonHref(key){const r=routeFamily(key)==='temple'?null:dungeonOrigin();return '#/maps/'+key+(r?'?from='+r.region+'&place='+r.id:'');}
 function worldPage(placeId){
+ const ice=window.LS2IceBlack;
  const w=window.LS2World,r=placeId&&w.byId.get(placeId),region=r?.region??route.params.get('region')??'londinia';
  if((placeId&&!r)||!w.data.regions[region]){notFound();return;}
  main.innerHTML=crumb(r?[['世界地圖','#/maps'],[db.regions[region],'#/maps?region='+region],[r.title]]:[['互動地圖']])+head(r?r.title:'互動地圖',r?'地面局部圖；室內地圖另行配對。':archive?'查看村落、迷宮入口、步行路線及攻略原圖。':'查看村落、迷宮入口與紅線路線。',r?`<a class="secondary" href="#/maps?region=${region}&focus=${r.id}">${icon('map')}返回大地圖</a>`:'')+'<div id="world-root"></div>';
- world=w.mount(main.querySelector('#world-root'),{region,placeId:r?.id,focus:route.params.get('focus'),layer:route.params.get('layer'),mark:route.params.get('mark'),keepView:route.params.get('view')==='last'});
+ world=w.mount(main.querySelector('#world-root'),{region,placeId:r?.id,focus:route.params.get('focus'),layer:route.params.get('layer'),mark:route.params.get('mark')??(region==='grenia'&&route.params.get('focus')===ice.islandId?'black-gate':null),keepView:route.params.get('view')==='last'});
  document.title=(r?r.title+'地圖':db.regions[region]+'大地圖')+'｜樂園資料庫';
 }
 function archiveDirectory(){

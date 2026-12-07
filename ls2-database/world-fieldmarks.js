@@ -1,12 +1,16 @@
 /* Places shown on the world map that are not ordinary atlas records. */
 (() => {
  'use strict';
- const {routes,sources}=window.LS2MentorTransit,{stops,start}=window.LS2MentorGuide;
+ const {routes,sources:mentorSources}=window.LS2MentorTransit,{stops,start}=window.LS2MentorGuide;
+ const ice=window.LS2IceBlack,gateSource=ice.sources['game-grenia-1600'];
+ const sources={...mentorSources,'game-grenia-1600':[gateSource.name,gateSource.url]};
  const {regions}=window.LS2MentorGeography,marks=[];
  const questUrl='#/entry/quest-explorer';
  const href=(region,layer,mark)=>'#/maps?'+new URLSearchParams({region,...(layer==='all'?{}:{layer}),...(mark?{mark}:{})});
  const startMark={...start,region:'grenia',layer:'quest',icon:'hourglass',name:'砂時鐘任務・拉蘭王宮',overview:true,tag:'任務起點 · '+start.coordinateLabel,refs:['dock','kimo','wing'],aliases:'沙鐘 沙時鐘 沙中 砂鐘 計時沙 二轉 接任務 十九人技',cta:'查看十九位導師與建議路線',url:questUrl};
- marks.push(startMark);
+ marks.push(startMark,{id:'black-gate',region:'grenia',layer:'transit',xy:ice.gate.xy,name:'黑門・葛莉尼亞',label:'黑門',
+  icon:'pin',overview:true,tag:'現行觸發格 · 落點未核實',aliases:'黑之島 黑島 時空門 黑門 1600',
+  note:ice.gate.status,refs:['game-grenia-1600'],cta:'查看黑之島資料',url:ice.islandHref});
  for(const [k,r] of Object.entries(routes)){
   r.nodes.forEach((n,i)=>{
    if(!n.xy)return;
@@ -38,7 +42,7 @@
   const muted=m=>activeRoute&&m.route!==activeRoute;
   // Connect landmarks on the same map, not label boxes or unverified arrival tiles.
   if(traffic){
-   const keys=[...new Set(entries.map(m=>m.route))].sort((a,b)=>Number(a===activeRoute)-Number(b===activeRoute));
+   const keys=[...new Set(entries.map(m=>m.route).filter(key=>key&&Object.hasOwn(routes,key)))].sort((a,b)=>Number(a===activeRoute)-Number(b===activeRoute));
    for(const key of keys){
     const r=routes[key],a=r.nodes[0],b=r.nodes[1];
     if(a.region!==b.region||!a.xy||!b.xy||[a,b].some(n=>n.kind==='disputed'))continue;

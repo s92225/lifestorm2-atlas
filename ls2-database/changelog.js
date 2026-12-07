@@ -4,6 +4,15 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-07', title:'更正黑之島、黑之神殿和冰原小屋位置',
+   summary:'移除錯放在葛利尼亞的兩個圖針。核對黑門觸發格及神殿來回落點，雪之占卜師之家入口仍未核實。',
+   entries:[
+    ['葛莉尼亞黑門','#/maps?region=grenia&mark=black-gate','黑門在 #1600 東 181／南 697；只標已知觸發格，不推定落點。'],
+    ['黑之神殿入口','#/entry/wind-grenia-161-98','從黑之島 #402 東 267／南 70–72 進入南翼 B1 #9000，並列出回程。'],
+    ['雪之占卜師之家','#/entry/snow-diviner-house','#1545 的名稱已核對；東 68／南 378 保留為舊版小屋記錄，不加傳送點。']
+   ]
+  },
+  {
    date:'2026-12-07', title:'補上葛利尼亞缺失地面',
    summary:'保留原有底圖，只用現行遊戲核實過的地格補空白。探求之門只補地面，不加傳送入口。',
    entries:[

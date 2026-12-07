@@ -20,10 +20,10 @@ const out=process.env.LS2_ATLAS_QA||process.env.LS2_QA;
    await p.getByRole('link',{name:'傳送與交通'}).click();await settle();assert.match(p.url(),/layer=transit&mark=transit-hut-1/);
    await p.getByRole('link',{name:'傳送與交通'}).click();assert.ok(await inspect.isVisible());
    await p.setViewportSize({width:1280,height:900});
-   await inspect.getByRole('link',{name:/地圖定位出發地/}).click();assert.match(await inspect.innerText(),/座標用途未確認/);assert.ok(await pin('transit-hut-0').isVisible());
+   await inspect.getByRole('link',{name:/地圖定位出發地/}).click();await inspect.getByText(/座標用途未確認/).waitFor();assert.match(await inspect.innerText(),/座標用途未確認/);assert.ok(await pin('transit-hut-0').isVisible());
    assert.match(await inspect.innerText(),/440.*577/);assert.match(await $('.world-regions [aria-current]').innerText(),/葛利尼亞/);
    const transports=new Set();
-   for(const region of [main,island]){await region.click();await settle();for(const id of await $('.wf-pin').evaluateAll(ns=>ns.map(n=>n.dataset.field)))transports.add(id.split('-')[1]);}
+   for(const region of [main,island]){await region.click();await settle();for(const id of await $('.wf-pin[data-field^="transit-"]').evaluateAll(ns=>ns.map(n=>n.dataset.field)))transports.add(id.split('-')[1]);}
    assert.equal(transports.size,8);assert.equal(await pin('transit-maze-1').count(),0);
    await $('.wf-start').click();assert.match(await inspect.innerText(),/東 782\s+南 1233（約）.*王宮內.*二轉神官.*室內座標尚未確認/s);assert.match(await pin('sand-clock-start').innerText(),/砂時鐘起點/);
    await p.screenshot({path:path.join(out,'world-clock-start.png')});

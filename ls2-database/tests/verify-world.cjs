@@ -17,17 +17,17 @@ const out=path.join(process.env.LS2_QA,'world-v5');fs.mkdirSync(out,{recursive:t
   await go('maps');
   const info=await p.evaluate(()=>({data:LS2WorldData,ids:LS2World.records.map(r=>r.id),facts:LS2.records.length,
    positions:LS2World.records.map(r=>{const local=LS2WorldData.places[r.id];return {id:r.id,xy:r.xy,px:LS2World.project(local,r.xy),srcXY:local.xy};})}));
-  assert.equal(info.facts,393);assert.equal(info.ids.length,85);assert.equal(Object.keys(info.data.regions).length,2);
+  assert.equal(info.facts,394);assert.equal(info.ids.length,83);assert.equal(Object.keys(info.data.regions).length,2);
   for(const asset of [...Object.values(info.data.regions),...Object.values(info.data.places)]){
    const bytes=fs.readFileSync(path.join(root,asset.src));assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),asset.sha256);
    assert.ok([400,1600].includes(asset.mapId));assert.ok(asset.sourceSha256.length===64);
   }
   for(const r of info.positions){assert.deepEqual(r.xy,r.srcXY);const a=info.data.places[r.id];assert.ok(r.px[0]>=0&&r.px[0]<=a.width&&r.px[1]>=0&&r.px[1]<=a.height);assert.equal(a.kind,'world-crop');}
   const failures=await p.evaluate(async()=>{const all=[...Object.values(LS2WorldData.regions),...Object.values(LS2WorldData.places)];const bad=[];for(const a of all){const i=new Image();i.src=a.src;try{await i.decode();if(i.naturalWidth!==a.width||i.naturalHeight!==a.height)bad.push(a.src);}catch{bad.push(a.src);}}return bad;});
-  assert.deepEqual(failures,[]);check('兩張大地圖、85 張地面局部圖：87 圖檔雜湊與解碼、來源圖號及 XY 投影一致，393 筆事實未變');
+  assert.deepEqual(failures,[]);check('兩張大地圖、83 張有效地面局部圖：85 圖檔雜湊與解碼、來源圖號及 XY 投影一致');
   await p.locator('.world-regions a').filter({hasText:'葛利尼亞'}).click();await settle();assert.ok(p.url().includes('region=grenia'));assert.match(await p.locator('.world-image').getAttribute('src'),/grenia/);
-  assert.match(await p.locator('.world-count').innerText(),/^69 /);await p.goBack();await settle();assert.match(await p.locator('.world-count').innerText(),/^16 /);
-  await p.locator('.world-route-list').click();await settle();assert.equal(await p.locator('.map-preview').count(),6);await p.goBack();await settle();assert.equal(await p.locator('.world-stage').count(),1);
+  assert.match(await p.locator('.world-count').innerText(),/^67 /);await p.goBack();await settle();assert.match(await p.locator('.world-count').innerText(),/^16 /);
+  await p.locator('.world-more summary').click();await p.locator('.world-route-list[href="#/maps/routes"]').click();await settle();assert.equal(await p.locator('.map-preview').count(),6);await p.goBack();await settle();assert.equal(await p.locator('.world-stage').count(),1);
   check('大地圖地區切換、地點數量、返回及獨立樓層列表');
   await p.locator('#world-q').fill('菲爾那');await p.locator('.world-find button').click();await settle();
   const pin=p.locator('.world-pin[data-world-id=firna]');assert.equal(await pin.count(),1);assert.equal(await pin.getAttribute('href'),'#/maps/place-firna');
@@ -66,7 +66,7 @@ const out=path.join(process.env.LS2_QA,'world-v5');fs.mkdirSync(out,{recursive:t
   await p.locator('.world-stage').focus();await p.keyboard.press('0');assert.equal(await p.locator('.world-zoom').innerText(),'100%');await p.keyboard.press('+');assert.equal(await p.locator('.world-zoom').innerText(),'140%');
   const stage=await p.locator('.world-stage').boundingBox(),initial=await p.locator('.world-image').getAttribute('style');
   await p.mouse.move(stage.x+45,stage.y+60);await p.mouse.down();await p.mouse.move(stage.x+135,stage.y+95,{steps:6});await p.mouse.up();await settle();assert.notEqual(await p.locator('.world-image').getAttribute('style'),initial);
-  const saved=await p.locator('.world-zoom').innerText();await p.locator('.world-route-list').click();await p.goBack();await settle();assert.equal(await p.locator('.world-zoom').innerText(),saved);
+  const saved=await p.locator('.world-zoom').innerText();await p.locator('.world-more summary').click();await p.locator('.world-route-list[href="#/maps/routes"]').click();await p.goBack();await settle();assert.equal(await p.locator('.world-zoom').innerText(),saved);
   check('縮放／平移按鈕、鍵盤及滑鼠拖移正常；離開後返回保留視角');
   for(const width of [320,360,390,768,1024,1440]){
    await p.setViewportSize({width,height:width<650?844:1000});
@@ -89,6 +89,6 @@ const out=path.join(process.env.LS2_QA,'world-v5');fs.mkdirSync(out,{recursive:t
   await go('maps');expectedFailure=true;await p.locator('.world-image').evaluate(i=>{i.src='assets/world/intentionally-missing-qa.webp';});await p.locator('.world-image-error').waitFor({state:'visible'});
   assert.ok(await p.locator('.world-place-list li a').count()>0);expectedFailure=false;
   assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);check('底圖失效有提示及列表備用；全程離線，無非預期 JS／資產錯誤');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:checks.length,checks,regions:2,localViews:85,errors,remote},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:checks.length,checks,regions:2,localViews:83,errors,remote},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
