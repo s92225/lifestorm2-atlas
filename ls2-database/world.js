@@ -13,9 +13,11 @@ const archiveEntrances=dungeonArchive?{
  'wind-grenia-592-346':'archive-limestone-1',
  'wind-grenia-224-570':'archive-farumirazi-1',
 }:Object.create(null);
+const terrain=window.LS2GreniaTerrain;
+const terrainFor=(asset,key)=>{const view=terrain?.views[key];return view&&terrain.mapId===asset.mapId&&view.baseSha256===asset.sha256?view:null;};
 const records=db.records.filter(r=>data.places[r.id]);
 const byId=new Map(records.map(r=>[r.id,r]));
-const type=r=>entrances[r.id]?'route':archiveEntrances[r.id]?'archive':/村|城$/.test(r.title)?'village':/洞|道場|迷宮|坑道|礦|遺跡|神殿|地下道|陵墓|之門/.test(r.title)?'dungeon':'landmark';
+const type=r=>r.id===terrain?.landmark.id?'landmark':entrances[r.id]?'route':archiveEntrances[r.id]?'archive':/村|城$/.test(r.title)?'village':/洞|道場|迷宮|坑道|礦|遺跡|神殿|地下道|陵墓|之門/.test(r.title)?'dungeon':'landmark';
 const typeName={route:'紅線地圖',archive:'洞內攻略原圖',village:'村落／城鎮',dungeon:'內部圖待配對',landmark:'地面地標'};
 const typeIcon={route:'cave',archive:'cave',village:'home',dungeon:'cave',landmark:'pin'};
 const title=r=>r.id===dojo.id?r.title:entrances[r.id]?.name??r.title;
@@ -34,6 +36,7 @@ function tileAt(asset,[x,y]){
 const localLink=r=>'#/maps/place-'+r.id;
 function shell(region,placeId){
  const local=placeId&&byId.get(placeId),r=data.regions[region];
+ const fill=terrainFor(local?data.places[local.id]:r, local?.id??region),terrainLandmark=local&&local.id===terrain?.landmark.id;
  const archiveLink=dungeonArchive?`<a class="world-route-list world-archive-link" href="#/maps/archive">${icon('image')}舊攻略圖</a>`:'';
  const regionLinks=Object.entries(data.regions).map(([key,v])=>`<a data-region="${key}" href="#/maps?region=${key}" ${key===region?'aria-current="page"':''}>${icon('map')}<span>${e(v.title)}<small>${e(v.subtitle)}</small></span></a>`).join('');
  const timeCastleLink=window.mountLS2TimeCastle?`<a href="#/maps/timecastle">${icon('bolt')}<span>時空城<small>樓層地圖</small></span></a>`:'';
@@ -44,18 +47,18 @@ function shell(region,placeId){
  </div>`:''}
  <div class="world-layout"><div class="world-canvas-wrap">
   <div class="world-stage" tabindex="0" aria-label="${e(local?local.title+'地面局部圖':r.title+'大地圖')}，方向鍵平移，+ 或 - 縮放，0 還原" aria-describedby="world-help">
-   <img class="world-image" alt="${e(local?local.title+'地面入口周邊，非室內圖':r.title+'備份地面圖')}" draggable="false">
+   <img class="world-image" alt="${e(local?local.title+'地面局部圖':r.title+'地面圖')}" draggable="false">
    <div class="world-pins" aria-label="地圖上的地點"></div>
    <div class="world-coordinate"><span>地圖座標（約）</span><output aria-label="X 東、Y 南" aria-live="off">X — · Y —</output></div>
    <p class="world-image-error" hidden>底圖未能載入，仍可使用地點列表。</p>
   </div>
   <div class="world-controls" aria-label="地圖操作"><button type="button" data-map-action="in" aria-label="放大地圖" title="放大">+</button><button type="button" data-map-action="out" aria-label="縮小地圖" title="縮小">−</button><button type="button" data-map-action="reset" aria-label="還原地圖" title="還原">${icon('expand')}</button><span class="world-zoom" aria-live="off">100%</span><div class="world-pan-controls"><button type="button" data-map-action="left" aria-label="向左平移">←</button><button type="button" data-map-action="up" aria-label="向上平移">↑</button><button type="button" data-map-action="down" aria-label="向下平移">↓</button><button type="button" data-map-action="right" aria-label="向右平移">→</button></div></div>
-   <p id="world-help" class="world-help">${local?'地面入口周邊，並非建築或迷宮內部圖。':'選取標記可查看詳情；點選數字可放大附近的地點。'}<span>移動游標或輕點查座標 · 滾輪或雙指縮放</span></p>
+   <p id="world-help" class="world-help">${local?(terrainLandmark?'地面地標，並非傳送入口。':'地面入口周邊，並非建築或迷宮內部圖。'):'選取標記可查看詳情；點選數字可放大附近的地點。'}<span>移動游標或輕點查座標 · 滾輪或雙指縮放</span></p>
  </div>
  ${!local?'<aside class="world-inspector" id="place-inspector" aria-labelledby="place-inspector-title" hidden></aside>':''}
- ${local?`<aside class="world-local-info"><span class="world-kind">${icon(typeIcon[type(local)])}地面局部圖 · ${data.places[local.id].mapId}.dat</span><h2>${e(local.title)}</h2><p class="world-xy">${icon('pin')}東 ${local.xy[0]} · 南 ${local.xy[1]}</p><p>${e(local.summary)}</p>${entrances[local.id]?`<a class="primary" href="${link(local)}">${icon('cave')}進入${entrances[local.id].map==='sea-tunnel'?'海底隧道':'地下迷宮'} ${icon('arrow')}</a>${entrances[local.id].note?`<p class="world-caution">${e(entrances[local.id].note)}</p>`:''}`:archiveEntrances[local.id]?`<p><a class="primary" href="${link(local)}">${icon('image')}查看洞內攻略圖 ${icon('arrow')}</a></p>`:`<p class="world-caution">${type(local)==='village'?'村落建築的室內圖未配對；目前展示地面入口一帶。':'此地內部圖未確認；目前只有入口周邊。'}</p>`}${local.status==='conflict'?'<p class="world-caution">確切座標尚未確認；圖針僅供定位參考。</p>':''}${!data.places[local.id].hasGroundAtCoordinate?'<p class="world-caution">此落點在備份中沒有地面圖塊；不能視為已驗證位置。</p>':''}<a class="secondary" href="#/entry/${local.id}">相關任務與物品 ${icon('arrow')}</a><a class="world-return" href="#/maps?region=${region}&focus=${local.id}">${icon('map')}返回${e(r.title)}大地圖</a></aside>`:
+ ${local?`<aside class="world-local-info"><span class="world-kind">${icon(typeIcon[type(local)])}地面局部圖 · ${data.places[local.id].mapId}.dat</span><h2>${e(local.title)}</h2><p class="world-xy">${icon('pin')}東 ${local.xy[0]} · 南 ${local.xy[1]}</p><p>${e(local.summary)}</p>${entrances[local.id]?`<a class="primary" href="${link(local)}">${icon('cave')}進入${entrances[local.id].map==='sea-tunnel'?'海底隧道':'地下迷宮'} ${icon('arrow')}</a>${entrances[local.id].note?`<p class="world-caution">${e(entrances[local.id].note)}</p>`:''}`:terrainLandmark?'<p class="world-caution">只補核實地面；此地標不作傳送入口。</p>':archiveEntrances[local.id]?`<p><a class="primary" href="${link(local)}">${icon('image')}查看洞內攻略圖 ${icon('arrow')}</a></p>`:`<p class="world-caution">${type(local)==='village'?'村落建築的室內圖未配對；目前展示地面入口一帶。':'此地內部圖未確認；目前只有入口周邊。'}</p>`}${local.status==='conflict'?'<p class="world-caution">確切座標尚未確認；圖針僅供定位參考。</p>':''}${!data.places[local.id].hasGroundAtCoordinate?'<p class="world-caution" data-legacy-ground>此落點在備份中沒有地面圖塊；不能視為已驗證位置。</p>':''}<a class="secondary" href="#/entry/${local.id}">相關任務與物品 ${icon('arrow')}</a><a class="world-return" href="#/maps?region=${region}&focus=${local.id}">${icon('map')}返回${e(r.title)}大地圖</a></aside>`:
  `<aside class="world-directory"><form class="world-find" role="search"><label for="world-q">搜尋地點</label><div><input id="world-q" name="q" type="search" placeholder="村名、迷宮或座標…" autocomplete="off"><button type="submit" aria-label="定位搜尋結果">${icon('search')}</button></div></form><label class="world-filter-label" for="world-kind">地點類型<select id="world-kind" name="kind"><option value="">全部地點</option><option value="route">已有紅線地圖</option>${dungeonArchive?'<option value="archive">有洞內攻略圖</option>':''}<option value="village">村落／城鎮</option><option value="dungeon">其他迷宮入口</option><option value="landmark">其他地標</option></select></label><details class="world-place-list" ${matchMedia('(min-width: 901px)').matches?'open':''}><summary><span>地點列表</span><span class="world-count"></span></summary><ul></ul></details><p class="world-list-note">${icon('cave')}${dungeonArchive?'橙色洞口：有紅線或洞內攻略圖':'深綠：可入紅線地圖'}<br>其餘先看地面局部圖；內部圖待配對。</p></aside>`}
- </div><p class="world-data-caution">${icon('map')}舊版地圖，未經現行遊戲實測；空白區不代表可通行。</p><details class="reference-disclosure world-reference"><summary>地圖資料來源</summary><div class="reference-body"><p>底圖由 LS2Reader 備份圖塊重建，落點配對舊座標表；局部圖只展示地面入口周邊，不代表室內圖已確認。</p><a href="#/coverage">來源與缺漏 ${icon('arrow')}</a></div></details></section>`;
+ </div><p class="world-data-caution">${icon('map')}<span class="world-legacy-notice">舊版地圖，未經現行遊戲實測；空白區不代表可通行。</span>${fill?'<span class="world-terrain-notice" hidden>保留舊底圖，空白補上核實地面；不代表可通行。</span>':''}</p><details class="reference-disclosure world-reference"><summary>地圖資料來源</summary><div class="reference-body"><p>底圖由 LS2Reader 備份圖塊重建，落點配對舊座標表；局部圖只展示地面，不代表室內圖已確認。${fill?' 葛利尼亞空白處以現行遊戲 #1600 的核實圖塊補地面，未變更任何傳送或行走資料。':''}</p><a href="#/coverage">來源與缺漏 ${icon('arrow')}</a></div></details></section>`;
 }
 function mount(root,options={}){
  const place=byId.get(options.placeId),region=place?.region??options.region??'londinia',asset=place?data.places[place.id]:data.regions[region];
@@ -99,8 +102,21 @@ function mount(root,options={}){
  const canPreview=id=>id===dojo.id||id===quickItem.vendorId;
  let selected=!place&&!fieldSelected&&layer==='all'&&canPreview(preferred)&&byId.get(preferred)?.region===region?preferred:null;
  let filtered=all,q='',kind='',focus=selected??options.focus??place?.id,dead=false,dragged=false,raf=0,hoverPoint=null;
- image.width=asset.width;image.height=asset.height;image.src=asset.src;
- image.addEventListener('error',()=>{root.querySelector('.world-image-error').hidden=false;});
+ const fill=terrainFor(asset,place?.id??region);
+ image.width=asset.width;image.height=asset.height;
+ image.addEventListener('error',()=>{
+  if(fill&&image.getAttribute('src')===fill.src){image.src=asset.src;return;}
+  root.querySelector('.world-image-error').hidden=false;
+ });
+ image.addEventListener('load',()=>{
+  if(!fill)return;
+  const showingFill=image.getAttribute('src')===fill.src;
+  root.querySelector('.world-legacy-notice').hidden=showingFill;
+  root.querySelector('.world-terrain-notice').hidden=!showingFill;
+  const legacyGround=root.querySelector('[data-legacy-ground]');
+  if(legacyGround)legacyGround.hidden=showingFill;
+ });
+ image.src=fill?.src??asset.src;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  function save(){states.set(key,{zoom,cx,cy});}
  function transform(){const scale=fit*zoom;return {scale,tx:width/2-cx*scale,ty:height/2-cy*scale};}

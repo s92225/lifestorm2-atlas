@@ -4,6 +4,14 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-07', title:'補上葛利尼亞缺失地面',
+   summary:'保留原有底圖，只用現行遊戲核實過的地格補空白。探求之門只補地面，不加傳送入口。',
+   entries:[
+    ['葛利尼亞大地圖','#/maps?region=grenia','補入原圖空白區的地面；既有地標及傳送資料不變。'],
+    ['探求之門地面局部圖','#/maps/place-wind-grenia-1364-187','東 1364／南 187 恢復顯示核實地面；不代表可通行或可以傳送。']
+   ]
+  },
+  {
    date:'2026-12-06', title:'互動地圖新增時空城快捷入口',
    summary:'時空城樓層地圖放到工具列，與隆特尼亞及葛利尼亞並列，不用打開「更多地圖」。',
    entries:[
