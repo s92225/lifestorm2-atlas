@@ -4,6 +4,14 @@
  // Add confirmed public releases here, newest first. The homepage reads from the same list.
  const releases=[
   {
+   date:'2026-12-28', title:'修正時空城上樓時段與房間提示',
+   summary:'一樓按 16 段、二樓按 12 段獨立顯示。選擇兩幅天色圖之間的時段，地圖會標出對應的上樓房間及座標。',
+   entries:[
+    ['一樓上二樓','#/maps/timecastle?floor=1&period=3','分開西北房（東 10、南 3）與南房（東 50、南 94）的日間時段。按下一段即可比較。'],
+    ['二樓上三樓','#/maps/timecastle?floor=2&period=7','接回黃昏由南轉東、天亮前由北轉南的時段。綠框標示所選時段的房間，單一圖示遇到交界時以琥珀色虛線提示。交界的確切切換時間未確認。']
+   ]
+  },
+  {
    date:'2026-12-07', title:'更正黑之島、黑之神殿和冰原小屋位置',
    summary:'移除錯放在葛利尼亞的兩個圖針。核對黑門觸發格及神殿來回落點，雪之占卜師之家入口仍未核實。',
    entries:[

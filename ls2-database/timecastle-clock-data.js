@@ -1,17 +1,19 @@
 'use strict';
 // Guide plates: entrances, first jump within 1F, then timed exits from 1F → 2F and 2F → 3F.
-// The numbers name the dial illustrations in chronological order; they are not in-game hours.
+// Numbers identify illustrations, NOT hours. Keep 0–14 stable for existing links.
 (() => {
  const dial=[
   ['天色泛白','#78817f','#faf7f2'],['太陽剛從右側露出','#eee9f3','#faf7f2','sun',42],
-  ['太陽在右','#eee9f3','#faf7f2','sun',31],['太陽在中央','#eceaf0','#f4f6e8','sun',22],
+  ['太陽在右','#eee9f3','#faf7f2','sun',32],['太陽在中央','#eceaf0','#f4f6e8','sun',22],
   ['太陽在左','#f3eecc','#d6e8db','sun',15],['太陽快從左側消失','#f1d596','#c9ded3','sun',4],
   ['日光轉金','#d0e0ce','#e4b86d'],['金色與暗色交界','#d7b466','#3d5849'],
   ['月亮剛從右側露出','#c19a49','#152c50','moon',43],['月亮在右','#3d513f','#14223e','moon',35],
   ['月亮偏右','#152438','#102245','moon',29],['月亮在中央','#151b35','#183052','moon',22],
   ['月亮在左','#171d38','#405d70','moon',14],['月亮快從左側消失','#15223c','#b8c6c9','moon',4],
-  ['夜色泛白','#344b59','#edf0ee']
+  ['夜色泛白','#344b59','#edf0ee'],['太陽偏右','#eee9f3','#faf7f2','sun',27]
  ].map(([label,start,end,body,x],id)=>({id,label,start,end,body,x}));
+ const skyOrder=[0,1,2,15,3,4,5,6,7,8,9,10,11,12,13,14];
+ const rank=t=>skyOrder.indexOf(t);
  const sites={
   jungle:{name:'叢林地帶',xy:[1156,1263]},
   village:{name:'無人之村',xy:[1126,615]},
@@ -31,17 +33,6 @@
   [[25,73],[[49,82],[90,16],[83,49],[90,83],[17,50],[10,83],[9,16],[49,17]]],
   [[25,64],[[90,83],[49,82],[10,83],[9,16],[49,17],[90,16],[17,50],[83,49]]]
  ];
- const rooms={
-  1:[
-   [[10,3],[[2,3],[12,13]]],[[50,4],[[6,7],[0,1]]],[[90,7],[[7,8],[10,11]]],
-   [[95,49],[[3,4],[1,2]]],[[90,94],[[4,5],[9,10]]],[[50,94],[[2,3],[11,12]]],
-   [[10,94],[[8,9],[13,14]]],[[5,49],[[5,6],[14,0]]]
-  ],
-  2:[
-   [[30,2],[[2,3],[8,9],[12,13]]],[[57,29],[[3,4],[7,8],[1,2]]],
-   [[30,56],[[5,6],[9,11],[14,0]]],[[3,29],[[4,5],[11,12],[0,1]]]
-  ]
- };
  // Reference footprints traced from the old floor maps. Bounds are [x,y,width,height]
  // in map cells; sharing a footprint does not assert a walkable route to its gate.
  const roomAreas={
@@ -55,13 +46,40 @@
    [[30,56],[20,51,20,9]],[[3,29],[0,20,11,19]]
   ]
  };
- const within=(t,from,to)=>from<to?t>=from&&t<=to:t>=from||t<=to;
+ // Read each plate independently from dawn. [start illustration, one-based
+ // room row]. Each end is the following start, including the last → first.
+ const schedule={
+  1:[[0,2],[1,4],[2,1],[15,6],[3,4],[4,5],[5,8],[6,2],
+     [7,3],[8,7],[9,5],[10,3],[11,6],[12,1],[13,7],[14,8]],
+  2:[[0,4],[1,2],[2,1],[3,2],[4,4],[5,3],
+     [6,2],[8,1],[9,3],[11,4],[12,1],[14,3]]
+ };
+ const rooms={},periods={};
+ for(const floor of [1,2]){
+  const rows=schedule[floor];
+  rooms[floor]=roomAreas[floor].map(([xy])=>[xy,[]]);
+  periods[floor]=rows.map(([start,row],i)=>{
+   const [xy,times]=rooms[floor][row-1],end=rows[(i+1)%rows.length][0];
+   times.push([start,end]);
+   return {start,end,xy};
+  });
+ }
+ const within=(t,from,to)=>{
+  const x=rank(t),a=rank(from),b=rank(to);
+  return a<=b?x>=a&&x<=b:x>=a||x<=b;
+ };
+ const periodAt=(floor,t)=>periods[floor].findIndex(({start,end})=>t!==end&&within(t,start,end));
  const firstTarget=(targets,t)=>targets[columns.indexOf(t)]??null;
- const roomTiming=(times,t)=>times.some(([a,b])=>t!==a&&t!==b&&within(t,a,b))?'within':
-  times.some(([a,b])=>t===a||t===b)?'boundary':'closed';
+ // A selected interval represents its interior. An exact endpoint never
+ // certifies either room, even if the two illustrations are consecutive.
+ const roomTiming=(times,t,period=null)=>{
+  if(period)return times.some(([a,b])=>a===period.start&&b===period.end)?'within':'closed';
+  if(times.some(([a,b])=>t===a||t===b))return 'boundary';
+  return times.some(([a,b])=>within(t,a,b))?'within':'closed';
+ };
  const nextRoomWindow=(times,t)=>{
-  const wait=([a])=>(a-t+dial.length)%dial.length;
+  const wait=([a])=>(rank(a)-rank(t)+skyOrder.length)%skyOrder.length;
   return times.reduce((next,window)=>wait(window)<wait(next)?window:next);
  };
- window.LS2CastleClock={dial,sites,entrances,columns,first,rooms,roomAreas,within,firstTarget,roomTiming,nextRoomWindow};
+ window.LS2CastleClock={dial,skyOrder,sites,entrances,columns,first,rooms,roomAreas,periods,periodAt,within,firstTarget,roomTiming,nextRoomWindow};
 })();

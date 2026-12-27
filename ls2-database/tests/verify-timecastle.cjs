@@ -5,11 +5,37 @@ const url=process.env.LS2_ATLAS_URL??'http://127.0.0.1:8766/ls2-database/atlas-p
 const route='#/maps/timecastle';
 global.window=global;
 require('../timecastle-clock-data.js');
-const {dial,sites,columns,first,rooms,roomAreas,within,firstTarget,roomTiming,nextRoomWindow}=LS2CastleClock;
+const {dial,skyOrder,sites,columns,first,rooms,roomAreas,periods,periodAt,within,firstTarget,roomTiming,nextRoomWindow}=LS2CastleClock;
 assert.deepEqual(Object.values(sites).map(x=>[x.name,...x.xy]),[
  ['叢林地帶',1156,1263],['無人之村',1126,615],['魔女之島',540,533],['雪原地帶',396,694]
 ]);
-assert.equal(dial.length,15);
+assert.equal(dial.length,16);
+// Independent reading of the two guide plates, from dawn clockwise.
+const starts={1:[0,1,2,15,3,4,5,6,7,8,9,10,11,12,13,14],2:[0,1,2,3,4,5,6,8,9,11,12,14]};
+const expected={
+ 1:'50,4 95,49 10,3 50,94 95,49 90,94 5,49 50,4 90,7 10,94 90,94 90,7 50,94 10,3 10,94 5,49'.split(' '),
+ 2:'3,29 57,29 30,2 57,29 3,29 30,56 57,29 30,2 30,56 3,29 30,2 30,56'.split(' ')
+};
+assert.deepEqual(skyOrder,starts[1]);
+assert.ok(dial[2].x>dial[15].x&&dial[15].x>dial[3].x);
+for(const f of [1,2]){
+ const gates=(t,state,span)=>rooms[f].filter(([,times])=>roomTiming(times,t,span)===state).map(([xy])=>xy.join(',')).sort();
+ assert.deepEqual(periods[f].map(p=>p.xy.join(',')),expected[f]);
+ for(const [i,t] of starts[f].entries()){
+  const span=periods[f][i];
+  assert.equal(span.start,t);
+  assert.equal(span.end,starts[f][(i+1)%starts[f].length]);
+  assert.deepEqual(gates(t,'within',span),[expected[f][i]]);
+  assert.deepEqual(gates(t,'boundary',span),[]);
+  assert.deepEqual(gates(t,'within'),[]);
+  assert.deepEqual(gates(t,'boundary'),[expected[f].at(i-1),expected[f][i]].sort());
+ }
+ for(const t of skyOrder){
+  const i=starts[f].findLastIndex(a=>skyOrder.indexOf(a)<=skyOrder.indexOf(t));
+  assert.equal(periodAt(f,t),i);
+  if(!starts[f].includes(t))assert.deepEqual(gates(t,'within'),[expected[f][i]]);
+ }
+}
 assert.deepEqual(columns,[2,4,5,7,9,11,13,0]);
 assert.ok(first.every(([,targets])=>targets.length===8));
 assert.equal(first.length,8);
@@ -46,9 +72,10 @@ for(const floor of [1,2]){
   const loc=s=>p.locator(s), info=loc('#tc-point-info'), sky=loc('#tc-sky-label');
   const step=n=>loc(`[data-time-step="${n}"]`);
   const setTime=async to=>{
-   const label=await sky.innerText(),from=dial.findIndex(item=>item.label===label);
-   assert.ok(from>=0&&dial[to]);
-   const forward=(to-from+dial.length)%dial.length,back=(from-to+dial.length)%dial.length;
+   if(await loc('[data-clock-mode=sky]').getAttribute('aria-pressed')==='false')await loc('[data-clock-mode=sky]').click();
+   const label=await sky.innerText(),from=skyOrder.findIndex(id=>dial[id].label===label),end=skyOrder.indexOf(to);
+   assert.ok(from>=0&&end>=0);
+   const forward=(end-from+dial.length)%dial.length,back=(from-end+dial.length)%dial.length;
    for(let i=0;i<Math.min(forward,back);i++)await step(forward<=back?1:-1).click();
    assert.equal(await sky.innerText(),dial[to].label);
   };
@@ -80,6 +107,65 @@ for(const floor of [1,2]){
   assert.equal(await loc('#tc-route, #tc-lamp, .tc-time-controls select').count(),0);
   assert.equal(await loc('.tc-clock-stepper').count(),1);
   assert.deepEqual(await loc('.tc-steps strong').allTextContents(),['樓內傳送','上二樓','上三樓']);
+  assert.equal(await loc('[data-clock-mode=period]').getAttribute('aria-pressed'),'true');
+  for(const f of [1,2]){
+   await loc('[data-floor="'+f+'"]').click();
+   await setTime(0);
+   for(const t of skyOrder){
+    const i=starts[f].indexOf(t);
+    if(i<0){
+     assert.equal(await roomsOverlay.locator('rect').getAttribute('data-room'),expected[f][periodAt(f,t)]);
+     assert.equal(await loc('.tc-marker[data-window=within]').getAttribute('data-point'),expected[f][periodAt(f,t)]);
+    }else{
+     assert.equal(await loc('.tc-marker[data-window=within]').count(),0);
+     const adjacent=[expected[f].at(i-1),expected[f][i]].sort();
+     assert.deepEqual(await roomsOverlay.locator('rect[data-room-state=boundary]').evaluateAll(rs=>rs.map(r=>r.dataset.room).sort()),adjacent);
+     for(const xy of adjacent){
+      assert.equal(await pin(...xy.split(',')).evaluate(node=>getComputedStyle(node).fill),'rgb(245, 195, 114)');
+      assert.notEqual((await style(roomOverlay(xy))).pattern,'none');
+     }
+    }
+    await step(1).click();
+   }
+   await loc('[data-clock-mode=period]').click();
+   for(const [i,xy] of expected[f].entries()){
+    const [x,y]=xy.split(','),a=starts[f][i],b=starts[f][(i+1)%starts[f].length];
+    assert.equal(await loc('#tc-period-title').textContent(),`上${f===1?'二':'三'}樓 · 第 ${i+1} / ${expected[f].length} 段`);
+    assert.equal(await sky.locator('.tc-window').getAttribute('aria-label'),dial[a].label+'至'+dial[b].label);
+    assert.match(await cue.textContent(),new RegExp(`東 ${x} · 南 ${y}`));
+    assert.equal(await loc('.tc-marker[data-window=within]').getAttribute('data-point'),xy);
+    assert.equal(await loc('#tc-picker button[data-window=within]').getAttribute('data-point'),xy);
+    assert.equal(await roomsOverlay.locator('rect').getAttribute('data-room'),xy);
+    assert.equal(await loc('.tc-marker[data-window=boundary]').count(),0);
+    const colour=await pin(x,y).evaluate(node=>getComputedStyle(node).fill);
+    assert.equal(colour,'rgb(158, 233, 199)');
+    assert.deepEqual(await style(roomOverlay(xy)),{stroke:colour,pattern:'none'});
+    if(i===2){
+     for(const width of [320,390,768,1024,1440]){
+      await p.setViewportSize({width,height:1040});
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+      if(process.env.LS2_ATLAS_QA&&[390,1440].includes(width))await loc('.tc-workbench').screenshot({path:path.join(process.env.LS2_ATLAS_QA,`period-${f}-${width}.png`)});
+     }
+    }
+    await step(1).click();
+   }
+   assert.equal(await loc('.tc-marker[data-window=within]').getAttribute('data-point'),expected[f][0]);
+   await step(-1).click();
+   await p.reload();
+   await roomsOverlay.locator('rect').waitFor();
+   assert.equal(await loc('.tc-marker[data-window=within]').getAttribute('data-point'),expected[f].at(-1));
+   for(const [gate,times] of rooms[f]){
+    await pin(...gate).focus();await p.keyboard.press('Enter');
+    for(const [a] of times){
+     await info.locator('[data-room-time="'+a+'"]').click();
+     assert.equal(await roomHighlight.getAttribute('data-room-state'),'within');
+     assert.equal(await roomHighlight.getAttribute('data-room'),gate.join(','));
+     assert.equal(await pin(...gate).evaluate(node=>getComputedStyle(node).fill),'rgb(158, 233, 199)');
+     assert.equal(await info.locator('[data-active=true] button').getAttribute('data-room-time'),String(a));
+    }
+   }
+  }
+  await loc('[data-floor="1"]').click();
   for(const [time,name,xy] of [[2,'叢林地帶','東 1156 · 南 1263'],[4,'無人之村','東 1126 · 南 615'],[10,'魔女之島','東 540 · 南 533'],[12,'雪原地帶','東 396 · 南 694']]){
    await setTime(time);
    assert.equal(await loc('#tc-entry .tc-entry-shot img').count(),1);
@@ -141,12 +227,15 @@ for(const floor of [1,2]){
    }
   }
   await info.locator('[data-room-time="5"]').click();
-  assert.equal(await sky.innerText(),dial[5].label);
+  assert.equal(await sky.locator('.tc-window').getAttribute('aria-label'),dial[5].label+'至'+dial[6].label);
   assert.equal(await pin(5,49).getAttribute('aria-pressed'),'true','preview locks onto the room gate, not a remapped first-stage destination');
   assert.equal(await roomHighlight.getAttribute('data-room'),'5,49');
-  assert.equal(await roomHighlight.getAttribute('data-room-state'),'boundary');
+  assert.equal(await roomHighlight.getAttribute('data-room-state'),'within');
   assert.equal(await transfer.count(),0);
   assert.equal(await info.locator('[data-room-time="5"]').evaluate(el=>el===document.activeElement),true);
+  await loc('[data-clock-mode=sky]').click();
+  assert.equal(await sky.innerText(),dial[5].label);
+  assert.equal(await roomHighlight.getAttribute('data-room-state'),'boundary');
   await firstTable.locator('[data-point="26,23"]').click();
   await setTime(4);
   await info.getByRole('button',{name:/查看同房上樓點/}).click();
@@ -194,6 +283,8 @@ for(const floor of [1,2]){
   await gateTable.locator('summary').click();
   await gateTable.locator('[data-point="30,56"]').click();
   await info.locator('[data-room-time="9"]').click();
+  assert.equal(await roomHighlight.getAttribute('data-room-state'),'within');
+  await loc('[data-clock-mode=sky]').click();
   assert.equal(await sky.innerText(),dial[9].label);
   assert.equal(await roomHighlight.getAttribute('data-room-state'),'boundary');
   await setTime(10);
@@ -278,6 +369,6 @@ for(const floor of [1,2]){
   await pin(57,29).click();
   assert.match(await info.innerText(),/上三樓的正確時段/);
   assert.equal(await roomsOverlay.locator('rect').count(),0,'unavailable terrain must not suggest a room footprint');
-  console.log('PASS: live colour and line-style changes for 1F and 2F rooms, 64 mapped landings, next window previews, map layers, legacy bookmarks and 320–1440px layouts.');
+  console.log('PASS: 16 + 12 periods and previews, wrap, boundary lights, 64 mapped landings, map layers, legacy bookmarks and 320–1440px layouts.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,6 @@
 'use strict';
 window.mountLS2TimeCastle=function(root, params, updateURL){
- const {dial,sites,entrances:windows,columns,first,rooms,roomAreas,within,firstTarget,roomTiming,nextRoomWindow}=window.LS2CastleClock;
+ const {dial,skyOrder,sites,entrances:windows,columns,first,rooms,roomAreas,periods,periodAt,within,firstTarget,roomTiming,nextRoomWindow}=window.LS2CastleClock;
  const legacy=window.LS2TimeCastleIndoor?.first;
  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const icon=n=>`<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -14,12 +14,16 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  const floors={1:'二樓',2:'三樓'};
  const steps=[['1F','樓內傳送'],['1F → 2F','上二樓'],['2F → 3F','上三樓']];
  const read=p=>{
-  const timeId=p.has('time')&&/^\d{1,2}$/.test(p.get('time'))?Number(p.get('time')):2;
+  const floor=p.get('floor')==='2'?2:1;
+  const timeId=/^\d{1,2}$/.test(p.get('time'))?Number(p.get('time')):null;
+  const slot=/^[1-9]\d?$/.test(p.get('period'))?periods[floor][Number(p.get('period'))-1]:null;
   const xy=/^\d{1,2},\d{1,2}$/.test(p.get('point')??'')?p.get('point').split(',').map(Number):null;
-  return {floor:p.get('floor')==='2'?2:1,layer:Object.hasOwn(layers,p.get('layer'))?p.get('layer'):'mix',time:dial[timeId]?.id??2,
-   selected:xy};
+  const portal=floor===1&&xy&&first.some(([start])=>key(start)===key(xy));
+  return {floor,layer:Object.hasOwn(layers,p.get('layer'))?p.get('layer'):'mix',time:slot?.start??dial[timeId]?.id??2,
+   interval:!portal&&!!(slot||!dial[timeId]),selected:xy};
  };
  let state=read(params),reconstruction=null,mapStatus='loading',serial=0;
+ const period=()=>state.interval?periods[state.floor][periodAt(state.floor,state.time)]:null;
  const $=s=>root.querySelector(s);
  function clock(n){
   const m=dial[n],fill='tc-dial-'+(++serial),clip=fill+'-clip',shape='M2 21A20 20 0 0 1 42 21Z';
@@ -33,8 +37,12 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  root.innerHTML=`
   <section class="tc-workbench" aria-label="時空城互動樓層圖">
    <div class="tc-timebar">
-    <div class="tc-time-label"><h2>時段與座標</h2><p>用左右箭頭切換遊戲時段；未換算成鐘點。</p></div>
+    <div class="tc-time-label"><h2 id="tc-period-title"></h2><p id="tc-period-help"></p></div>
     <div class="tc-time-controls">
+     <div class="tc-switch" role="group" aria-label="時鐘對照方式">
+      <button type="button" data-clock-mode="period">上樓時段</button>
+      <button type="button" data-clock-mode="sky">單一圖示</button>
+     </div>
      <div class="tc-clock-stepper" role="group" aria-label="切換遊戲時段">
       <button type="button" data-time-step="-1" aria-label="上一個遊戲時段">${icon('arrow')}</button>
       <div class="tc-clock-display"><span class="tc-main-dial" aria-hidden="true"></span>
@@ -80,7 +88,8 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   </section>
   <div class="tc-reference">
    <details class="tc-sources"><summary>備註：資料來源與版本差異</summary>
-    <p>入口、傳送座標與時段以四幅攻略圖為準；轉層順序及監獄規則依玩家補充。第一段虛線只連接攻略表中的起點和落點，不是步行路線。上樓表沒有落點座標，不畫跨層連線。時段交界的生效瞬間未確認。</p>
+    <p>一樓 16 段、二樓 12 段，各自從天色泛白開始。綠框表示兩個圖示之間的上樓點，並非即時偵測。切換至「單一圖示」可查看交界及樓內傳送。攻略圖沒有精確鐘點，交界的切換瞬間未確認。</p>
+    <p>入口、傳送座標與時段以四幅攻略圖為準；轉層順序及監獄規則依玩家補充。第一段虛線只連接攻略表中的起點和落點，不是步行路線。上樓表沒有落點座標，不畫跨層連線。</p>
     <p>樓層圖按 2019 年 Reader 舊檔重繪；高亮按舊底圖標示所在房區，不代表同房的落點與上樓點之間已核對可通行。空白不代表可以通行；其他觸發紀錄未確認去向。</p>
     <p><a href="LifeStorm2-時空城轉場查核.md" download>下載核對記錄</a></p>
     <details><summary>查看原方向圖與第一層等距底圖</summary>
@@ -103,7 +112,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  const kind=p=>p.targets?'portal':p.times?'room':'flag';
  const pointStep=p=>p?.targets?1:p?.times?state.floor+1:0;
  const pointName=p=>p.targets?'第一段 · 樓內傳送':p.times?`第${state.floor===1?'二':'三'}段 · 上${floors[state.floor]}`:'觸發點';
- const timing=p=>p.times?roomTiming(p.times,state.time):p.targets&&!firstTarget(p.targets,state.time)?'unlisted':'';
+ const timing=p=>p.times?roomTiming(p.times,state.time,period()):p.targets&&!state.interval&&!firstTarget(p.targets,state.time)?'unlisted':'';
  const timingLabel={within:'時段符合',boundary:'時段交界',closed:'時段不符',unlisted:'時段未列'};
  const selectedRoom=(p,land)=>land?roomAreas[state.floor].find(([, ,destination])=>destination&&key(destination)===key(land)):
   p?.times?roomAreas[state.floor].find(([gate])=>key(gate)===key(p.xy)):null;
@@ -112,12 +121,18 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   return `等到「${dial[a].label}」至「${dial[b].label}」的時段。`;
  }
  function renderClock(){
-  const t=dial[state.time];
-  $('.tc-main-dial').innerHTML=clock(t.id);
-  $('#tc-sky-label').textContent=t.label;
+  const t=dial[state.time],span=period(),all=periods[state.floor];
+  $('.tc-timebar').dataset.mode=span?'period':'sky';
+  for(const b of root.querySelectorAll('[data-clock-mode]'))b.setAttribute('aria-pressed',String(b.dataset.clockMode===(span?'period':'sky')));
+  $('#tc-period-title').textContent=span?`上${floors[state.floor]} · 第 ${all.indexOf(span)+1} / ${all.length} 段`:'單一圖示對照';
+  $('#tc-period-help').textContent=span?'手動對照兩圖之間的天色，請避開交界。':'琥珀色虛線表示交界，未確認哪一邊生效。';
+  $('.tc-main-dial').innerHTML=span?'':clock(t.id);
+  $('#tc-sky-label').innerHTML=span?windowLabel(span.start,span.end):e(t.label);
  }
  function renderEntry(){
-  const current=windows.filter(([,a,b])=>within(state.time,a,b));
+  const span=period();
+  const current=windows.filter(([,a,b])=>span?
+   (span.start!==b&&within(span.start,a,b))||(a!==span.end&&within(a,span.start,span.end)):within(state.time,a,b));
   // The scan uses a bright transitional sky at the snow/jungle boundary.
   if(state.time===14)current.push(windows[0]);
   const entryHtml=current.map(([k])=>`<li><strong>${e(sites[k].name)}</strong><span>${label(sites[k].xy)}</span></li>`).join('');
@@ -189,17 +204,19 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
  function paintCue(p,land,status,gate){
   const cue=$('#tc-map-cue'),stage=pointStep(p);
   const gates=[...points.values()].filter(pin=>pin.times);
-  const n=gates.filter(pin=>timing(pin)==='within').length,b=gates.filter(pin=>timing(pin)==='boundary').length;
-  const match=`上${floors[state.floor]}：${n||b?[n&&`${n} 間房符合時段`,b&&`${b} 間房在時段交界`].filter(Boolean).join('；'):'此時段沒有符合的房間'}`;
-  cue.dataset.state=status||'';
+  const b=gates.filter(pin=>timing(pin)==='boundary').length;
+  const lit=gates.find(pin=>timing(pin)==='within');
+  const match=lit?`上${floors[state.floor]}：${label(lit.xy)}`:
+   `上${floors[state.floor]}：${b?`${b} 間房在時段交界`:'此時段沒有符合的房間'}`;
+  cue.dataset.state=status||(lit?'within':b?'boundary':'');
   const gateStatus=gate?timing(gate):'';
   cue.innerHTML=land?`<strong>${label(p.xy)} ${icon('arrow')} ${label(land)}</strong><span>${gate?
    `同房上樓點：${label(gate.xy)} · ${timingLabel[gateStatus]}`:'虛線是傳送方向。'}</span>`:
-   status==='closed'?`<strong>這個點時段不符，會傳到監獄</strong><span>${timingTip(p)}</span>`:
+   status==='closed'?`<strong>所選點時段不符，會傳到監獄</strong><span>${match}。${timingTip(p)}</span>`:
    status==='boundary'?`<strong>符合圖示起訖，先核對遊戲畫面</strong><span>${match}。</span>`:
    status==='within'?`<strong>${label(p.xy)} · 符合上${floors[state.floor]}時段</strong><span>攻略圖未列出該樓層的落點座標。</span>`:
    status==='unlisted'?'<strong>第一段未列此時段</strong><span>先核對遊戲時鐘；時間不符會傳到監獄。</span>':
-   `<strong>${match}</strong><span>${state.floor===1?
+   `<strong>${match}</strong><span>${state.interval?'綠框是這段的上樓房間。用箭頭查看相鄰時段。':state.floor===1?
     (firstTarget(first[0][1],state.time)?'點方形標記，查看第一段傳送落點。':'第一段傳送表未列此時段，先不要進入。'):
     '點圓形標記，核對上三樓的時段。'}</span>`;
   for(const [i,step] of [...root.querySelectorAll('.tc-steps li')].entries()){
@@ -212,13 +229,13 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
    ${fromLanding?`<strong>落點房間的上樓點</strong>
     <button type="button" class="tc-room-jump" data-room-gate="${key(gate.xy)}" aria-label="查看同房上樓點，${label(gate.xy)}">${label(gate.xy)} ${icon('arrow')}</button>`:`<strong>上${level}的正確時段</strong>`}
    <p class="tc-time-status" data-state="${status}">${status==='closed'?'時段不符，使用這個點會傳到監獄。':status==='boundary'?'所選圖案在時段交界；實際切換點未確認。':`時段符合，這個點通往${level}。`}</p>
-   <ul class="tc-window-list">${gate.times.map(([a,b])=>`<li data-active="${within(state.time,a,b)}"><button type="button" data-room-time="${a}" data-time-gate="${key(gate.xy)}" aria-label="預覽房間時段：${e(dial[a].label)}至${e(dial[b].label)}">${windowLabel(a,b)}</button></li>`).join('')}</ul>
+   <ul class="tc-window-list">${gate.times.map(([a,b])=>`<li data-active="${state.interval?state.time===a:within(state.time,a,b)}"><button type="button" data-room-time="${a}" data-time-gate="${key(gate.xy)}" aria-label="預覽房間時段：${e(dial[a].label)}至${e(dial[b].label)}">${windowLabel(a,b)}</button></li>`).join('')}</ul>
    <small>${fromLanding?'點選圖示可預覽；同房步行路線未核對。':`點選圖示可預覽；圖表未列出${level}的落點座標。`}</small>
   </div>`;
  }
  function paintPoint(){
   const p=state.selected&&points.get(key(state.selected));
-  const land=p?.targets?firstTarget(p.targets,state.time):null,status=p?timing(p):'';
+  const land=p?.targets&&!state.interval?firstTarget(p.targets,state.time):null,status=p?timing(p):'';
   const room=selectedRoom(p,land),gate=room?points.get(key(room[0])):null;
   showTransfer(p?.xy,land);
   paintRoomHighlights(room);
@@ -235,7 +252,7 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
    }
   }
   if(!p){
-   summary.innerHTML='<h2>查看傳送點</h2><p>先對照遊戲時鐘，再點地圖上的傳送點。時段不符會傳到監獄。</p>';
+   summary.innerHTML='<h2>查看傳送點</h2><p>點圓形標記查看上樓時段。'+(state.floor===1?'點方形標記切換至單一圖示，查樓內傳送落點。':'')+'時段不符會傳到監獄。</p>';
    return;
   }
   summary.innerHTML=`<h2 tabindex="-1">${pointName(p)}</h2><p class="tc-selected-xy">${label(p.xy)}</p>
@@ -251,25 +268,43 @@ window.mountLS2TimeCastle=function(root, params, updateURL){
   for(const b of root.querySelectorAll('[data-floor]'))b.setAttribute('aria-pressed',String(state.floor===Number(b.dataset.floor)));
  }
  function sync(){
-  const query=new URLSearchParams({floor:state.floor,time:state.time,layer:state.layer});
+  const query=new URLSearchParams({floor:state.floor,layer:state.layer});
+  if(state.interval)query.set('period',periodAt(state.floor,state.time)+1);
+  else query.set('time',state.time);
   if(state.selected)query.set('point',key(state.selected));
   updateURL(query);
  }
  function setTime(n){state.time=n;renderClock();renderEntry();paintPoint();sync();}
- function stepTime(delta){setTime((state.time+delta+dial.length)%dial.length);}
+ function stepTime(delta){
+  const order=state.interval?periods[state.floor].map(slot=>slot.start):skyOrder;
+  setTime(order[(order.indexOf(state.time)+delta+order.length)%order.length]);
+ }
  function refresh(){drawMap();paintPicker();renderLayer();paintPoint();}
  function select(k,time){
   const p=points.get(k);if(!p)return;
   state.selected=p.xy;
   coord.textContent=label(p.xy);
-  if(time===undefined){paintPoint();sync();}
-  else setTime(time);
+  if(p.targets&&state.interval){state.interval=false;setTime(state.time);}
+  else if(time===undefined){paintPoint();sync();}
+  else{state.interval=true;setTime(time);}
  }
  root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-floor],[data-layer-choice],[data-time-step],[data-point],[data-clock],[data-room-gate],[data-room-time]');
+  const button=event.target.closest('[data-floor],[data-clock-mode],[data-layer-choice],[data-time-step],[data-point],[data-clock],[data-room-gate],[data-room-time]');
   if(!button)return;
   if(button.hasAttribute('data-floor')){
-   const n=Number(button.dataset.floor);if(n!==state.floor){state.floor=n;state.selected=null;refresh();sync();}
+   const n=Number(button.dataset.floor);
+   if(n!==state.floor){
+    state.floor=n;state.selected=null;
+    if(state.interval)state.time=period().start;
+    refresh();renderClock();renderEntry();sync();
+   }
+  }else if(button.hasAttribute('data-clock-mode')){
+   state.interval=button.dataset.clockMode==='period';
+   if(state.interval){
+    if(state.selected&&points.get(key(state.selected))?.targets){state.selected=null;coord.textContent='移動游標或輕點地圖查看座標';}
+    state.time=period().start;
+   }
+   setTime(state.time);
   }else if(button.hasAttribute('data-layer-choice')){state.layer=button.dataset.layerChoice;renderLayer();sync();}
   else if(button.hasAttribute('data-time-step'))stepTime(Number(button.dataset.timeStep));
   else if(button.hasAttribute('data-clock')){

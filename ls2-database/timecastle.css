@@ -16,6 +16,12 @@
 #tc-sky-label{line-height:1.35;min-width:0}
 .tc-time-controls button,.tc-switch button{min-height:44px;cursor:pointer;border:1px solid var(--control);background:var(--panel);border-radius:6px;padding:0 9px}
 .tc-time-controls button{display:grid;place-items:center;width:44px;flex:none}
+.tc-time-controls .tc-switch button{width:auto;min-height:40px;font-size:14px}
+.tc-timebar[data-mode=period] .tc-main-dial{display:none}
+.tc-timebar[data-mode=period] .tc-clock-stepper{width:410px}
+.tc-timebar[data-mode=period] #tc-sky-label{width:100%}
+.tc-timebar[data-mode=period] .tc-window-end{font-size:14px}
+.tc-timebar[data-mode=period] .tc-clock-display{padding-inline:4px}
 .tc-time-controls button[data-time-step="-1"] .icon{transform:rotate(180deg)}
 .tc-time-controls button:hover,.tc-switch button:hover,.tc-point-options button:hover,.tc-destinations button:hover{background:var(--hover)}
 .tc-dial{display:inline-block;width:38px;height:auto;vertical-align:middle;flex:none}
@@ -61,7 +67,11 @@
 .tc-marker[data-window=within]{fill:var(--tc-gate-light)}
 .tc-marker:is([data-window=closed],[data-window=unlisted]):not([aria-pressed=true]){fill:#9da4a1}
 .tc-marker:is(:hover,:focus-visible,[aria-pressed=true]) .tc-pin-ring{stroke:#fff;stroke-width:.55}
-.tc-marker[aria-pressed=true]:not([data-kind=flag]){fill:#fff}
+.tc-marker[aria-pressed=true][data-kind=portal]{fill:#fff}
+.tc-marker[data-window=boundary]{fill:var(--tc-gate-edge)}
+.tc-marker[data-window=closed]{fill:var(--tc-gate-closed)}
+.tc-marker[data-kind=room][aria-pressed=true] .tc-pin-ring{stroke:#fff;stroke-dasharray:none}
+.tc-marker[data-window=within] .tc-pin-ring{stroke-width:.65}
 .tc-transfer{pointer-events:none}
 .tc-transfer-outline,.tc-transfer-line{fill:none;vector-effect:non-scaling-stroke}
 .tc-transfer-outline{stroke:var(--tc-map);stroke-width:4px;opacity:.75}
@@ -145,6 +155,13 @@
  .tc-timebar{padding:9px 10px}
  .tc-time-controls{width:100%}
  .tc-clock-stepper{flex:1 1 229px;width:auto}
+ .tc-timebar .tc-clock-stepper{flex-basis:100%}
+ .tc-timebar .tc-switch{width:100%}
+ .tc-timebar .tc-switch button{flex:1}
+ .tc-timebar[data-mode=period] .tc-window-end{display:flex;flex-direction:column;gap:2px;font-size:13px;text-align:center}
+ .tc-timebar[data-mode=period] .tc-window-end .tc-dial{width:42px}
+ .tc-timebar[data-mode=period] .tc-window{align-items:start;gap:2px}
+ .tc-timebar[data-mode=period] .tc-window .icon{align-self:center}
 }
 @media(max-width:360px){
  .tc-time-controls{gap:4px}
